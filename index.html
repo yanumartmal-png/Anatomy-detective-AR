@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Anatomy AR Clinical Detective — Brachial Plexus & Peripheral Nerve Injuries</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Prompt (Thai) & Inter (English Medical Terminology) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tone.js for procedural UI & clinical game sound effects (no external audio URLs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <!-- MediaPipe Hands & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(15, 23, 42, 0.68);
+      --glass-border: rgba(148, 163, 184, 0.28);
+      --accent-cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Prompt', 'Inter', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+      overscroll-behavior: none;
+    }
+
+    /* Futuristic medical grid fallback background when webcam is off/unavailable */
+    .ar-fallback-bg {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.18), transparent 45%),
+        linear-gradient(135deg, #020617 0%, #0f172a 55%, #082f49 100%);
+    }
+
+    .medical-grid {
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Mirror webcam feed horizontally so movement matches user's natural view (ป้องกันกล้องกลับด้าน) */
+    #webcam {
+      transform: scaleX(-1);
+      -webkit-transform: scaleX(-1);
+      object-fit: cover;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    /* Higher-contrast glass card specifically for Smartphone Clinical Scenario legibility */
+    .glass-scenario {
+      background: rgba(9, 15, 32, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
+    /* Selectable Level Card on Start Screen */
+    .level-select-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .level-select-card.selected-level {
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 2px #38bdf8, 0 10px 24px rgba(56, 189, 248, 0.28);
+    }
+
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    /* Custom 3D pushable start button */
+    .btn-3d {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      box-shadow: 0 6px 0 #1d4ed8, 0 14px 28px rgba(37, 99, 235, 0.45);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .btn-3d:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 #1d4ed8, 0 18px 34px rgba(37, 99, 235, 0.55);
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #1d4ed8, 0 6px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    /* Scrollbar for long explanation text on small mobile screens */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 9999px;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 16px rgba(250, 204, 21, 0.35); }
+      50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.75); }
+    }
+    .animate-scan-warn {
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="ar-fallback-bg relative w-screen h-screen overflow-hidden">
+
+  <!-- Layer 0: Subtle Medical Grid Overlay (visible when camera is off) -->
+  <div class="fixed inset-0 medical-grid pointer-events-none z-0 opacity-60"></div>
+
+  <!-- Layer 1: Mirrored Webcam Video Feed -->
+  <video id="webcam" autoplay playsinline muted class="fixed inset-0 w-full h-full object-cover z-10 hidden"></video>
+
+  <!-- Layer 2: Soft Vignette for Contrast & Readability -->
+  <div class="fixed inset-0 pointer-events-none z-10 bg-gradient-to-b from-slate-950/65 via-slate-950/20 to-slate-950/75"></div>
+
+  <!-- Layer 3: High Z-Index Interactive AR Canvas (overlaying Video) -->
+  <canvas id="gameCanvas" class="fixed inset-0 w-full h-full z-20 touch-none cursor-crosshair"></canvas>
+
+  <!-- Layer 4: No-Hand Warning Badge ("กำลังหามือของคุณ...") -->
+  <div id="noHandWarning" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+    <div class="glass-pill animate-scan-warn px-5 py-2.5 rounded-full border-amber-400/70 flex items-center gap-2.5 text-amber-200 text-sm sm:text-base font-medium shadow-xl">
+      <span class="text-xl">🖐️</span>
+      <span>กำลังหามือของคุณ... (ยกมือหน้ากล้อง หรือใช้เมาส์ลากได้ทันที)</span>
+    </div>
+  </div>
+
+  <!-- Layer 4: Non-intrusive Status Toast (replaces alert/confirm) -->
+  <div id="statusToast" class="hidden fixed top-20 right-4 z-50 max-w-xs glass-panel rounded-2xl px-4 py-3 text-sm text-sky-100 border-sky-400/50 transition-all duration-300">
+    <span id="statusToastText"></span>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 1: START SCREEN (Glassmorphism + Mobile-Friendly 4-Level Grid)
+       ========================================================= -->
+  <div id="startScreen" class="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 sm:p-5 overflow-y-auto custom-scroll">
+    <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-8 my-auto text-center relative overflow-hidden">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs sm:text-sm font-semibold mb-3">
+        <span>🩺</span>
+        <span>Preclinical Medical Education • AR &amp; Mobile Ready</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-white mb-1.5 leading-tight">
+        Anatomy <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">Clinical Detective</span> AR
+      </h1>
+      <p class="text-sky-200/95 text-sm sm:text-base font-medium mb-4">
+        Brachial Plexus &amp; Peripheral Nerve Injuries • 4 Levels (20 Cases)
+      </p>
+
+      <!-- 4-Level Progressive Curriculum Selector (Click to start at any level, default Level 1) -->
+      <div class="text-left text-xs text-slate-300 mb-2 flex items-center justify-between px-1 flex-wrap gap-1">
+        <span>🎯 เลือกระดับ Level ที่ต้องการทำ (สลับด่านระหว่างเล่นได้):</span>
+        <span class="text-sky-300 font-semibold">ข้อละ 1 คะแนน • 🔥 ถูกติดกัน 5 ข้อ รับเพิ่ม +10!</span>
+      </div>
+      <div id="levelSelectorGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mb-5 text-left">
+        <button type="button" data-start-level="0" class="level-select-card selected-level rounded-2xl bg-emerald-500/15 border border-emerald-400/45 p-3.5 text-left cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">LEVEL 1 • ★☆☆☆ ง่ายมาก</span>
+            <span class="text-lg">🔍</span>
+          </div>
+          <div class="text-sm font-bold text-white">What is the structure?</div>
+          <p class="text-xs text-slate-200 mt-0.5 leading-snug">โจทย์สั้น 1 บรรทัด ระบุเส้นประสาทหลัก 5 เส้นจากจุดเกาะ/ทางผ่าน (5 ข้อ)</p>
+        </button>
+
+        <button type="button" data-start-level="1" class="level-select-card rounded-2xl bg-sky-500/15 border border-sky-400/40 p-3.5 text-left cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">LEVEL 2 • ★★☆☆ ง่าย-ปานกลาง</span>
+            <span class="text-lg">⚙️</span>
+          </div>
+          <div class="text-sm font-bold text-white">What does it do?</div>
+          <p class="text-xs text-slate-200 mt-0.5 leading-snug">โจทย์กระชับ เชื่อมโยงเส้นประสาทกับหน้าที่หลักของกล้ามเนื้อ (5 ข้อ)</p>
+        </button>
+
+        <button type="button" data-start-level="2" class="level-select-card rounded-2xl bg-amber-500/15 border border-amber-400/40 p-3.5 text-left cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">LEVEL 3 • ★★★☆ ปานกลาง-ยาก</span>
+            <span class="text-lg">⚡</span>
+          </div>
+          <div class="text-sm font-bold text-white">What happens if it is injured?</div>
+          <p class="text-xs text-slate-200 mt-0.5 leading-snug">เคสคลินิกมาตรฐาน วิเคราะห์อาการและ Deformity ที่เกิดขึ้น (5 ข้อ)</p>
+        </button>
+
+        <button type="button" data-start-level="3" class="level-select-card rounded-2xl bg-rose-500/15 border border-rose-400/40 p-3.5 text-left cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rose-300">LEVEL 4 • ★★★★ ยาก</span>
+            <span class="text-lg">🧠</span>
+          </div>
+          <div class="text-sm font-bold text-white">Which structure explains the findings?</div>
+          <p class="text-xs text-slate-200 mt-0.5 leading-snug">วิเคราะห์เชิงลึก แยกตำแหน่งรอยโรค PIN / AIN / Pronator / nTOS (5 ข้อ)</p>
+        </button>
+      </div>
+
+      <!-- 4 Alternating Question Modes Summary -->
+      <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-200 mb-5">
+        <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200">🔍 1. Identify the Structure</span>
+        <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200">⚡ 2. Predict the Deficit</span>
+        <span class="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/35 text-purple-200">🕵️ 3. Clinical Detective</span>
+        <span class="px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-200">📍 4. Locate the Lesion</span>
+      </div>
+
+      <!-- Mouse/Touch-clickable Start Buttons -->
+      <div id="selectedLevelNotice" class="text-xs sm:text-sm font-semibold text-emerald-300 mb-2.5">
+        ✅ ด่านที่เลือก: LEVEL 1 — ANATOMICAL IDENTIFICATION (ข้อ 1–5)
+      </div>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
+        <button id="btnStartGame" class="btn-3d w-full sm:w-auto px-7 py-3.5 sm:py-4 rounded-2xl text-white font-bold text-base sm:text-lg flex items-center justify-center gap-2.5 cursor-pointer">
+          <span>🚀</span>
+          <span>เข้าสู่เกม AR (Start)</span>
+        </button>
+        <button id="btnStartMouseOnly" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-500/50 text-slate-100 font-semibold text-sm sm:text-base transition cursor-pointer">
+          📱 โหมดสัมผัส / เมาส์ (แนะนำบนมือถือ)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 2: INSTRUCTION OVERLAY (Top half; Green Canvas Button "เริ่มเกม!" sits below)
+       ========================================================= -->
+  <div id="instructionOverlay" class="hidden fixed top-0 left-0 right-0 z-30 p-3 sm:p-5 pointer-events-none flex justify-center">
+    <div class="glass-panel rounded-3xl max-w-3xl w-full p-4 sm:p-6 pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-lg sm:text-xl font-bold text-sky-300 flex items-center gap-2">
+          <span>📖</span> วิธีควบคุมเกม AR Hand Tracking
+        </h2>
+        <span id="cameraInitBadge" class="text-xs px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200">
+          กำลังเชื่อมต่อกล้อง...
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-200 mb-3">
+        <div class="bg-white/5 rounded-2xl p-3 border border-white/10 space-y-1.5">
+          <div class="font-semibold text-white">🖐️ การควบคุมด้วยมือ (หรือเมาส์/สัมผัส)</div>
+          <p>• <strong class="text-sky-300">เล็งเป้าหมาย:</strong> ใช้ปลายนิ้วชี้ (Index Finger Tip) เลื่อนเคอร์เซอร์</p>
+          <p>• <strong class="text-emerald-300">หยิบ / กดปุ่ม:</strong> จีบนิ้วโป้งแตะนิ้วชี้ (Pinch) ค้างไว้</p>
+          <p>• <strong class="text-amber-300">ปล่อยการ์ด:</strong> ลากมาที่ช่องด้านล่างแล้วกางนิ้วออก</p>
+        </div>
+
+        <div class="bg-white/5 rounded-2xl p-3 border border-white/10 space-y-1.5">
+          <div class="font-semibold text-white">🎯 สถานะสีของเคอร์เซอร์ (Cursor Feedback)</div>
+          <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> ปกติ (สีฟ้า)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border-2 border-dashed border-yellow-400 inline-block"></span> เล็งตรงเป้า (เหลืองประ)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> จีบนิ้ววืด (สีแดง)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> จับสำเร็จ (เขียว ✔️)</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-emerald-300 font-semibold text-xs sm:text-sm">
+        👇 ทดลองใช้มือ "จีบนิ้ว" (หรือคลิกเมาส์) ที่ปุ่มสีเขียว <span class="underline">"เริ่มเกม!"</span> บนพื้นที่ด้านล่างเพื่อเริ่มภารกิจ!
+      </p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 3: PLAYING TOP HUD & HIGH-LEGIBILITY CLINICAL SCENARIO PANEL
+       ========================================================= -->
+  <div id="topHud" class="hidden fixed top-0 left-0 right-0 z-30 p-2 sm:p-3.5 pointer-events-none">
+    <div class="max-w-5xl mx-auto space-y-2">
+      <!-- Top Status Bar (Compact & Touch-Friendly for Smartphones) -->
+      <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pointer-events-auto">
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button id="hudLevelBadge" type="button" title="แตะเพื่อเปลี่ยนระดับ Level" class="glass-pill hover:bg-sky-500/25 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold text-emerald-300 border-emerald-400/40 transition cursor-pointer">
+            LEVEL 1: Identification ▾
+          </button>
+          <span id="hudProgress" class="glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-sky-200">
+            ข้อ 1 / 20
+          </span>
+          <span id="hudScore" class="glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold text-amber-300 border-amber-400/40">
+            ⭐ 0 คะแนน
+          </span>
+          <span id="hudStreak" class="glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold text-orange-300 border-orange-400/40" title="ตอบถูกติดต่อกันทุกๆ 5 ข้อ รับโบนัส +10 คะแนน">
+            🔥 0/5
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btnOpenLevelPicker" type="button" class="glass-pill hover:bg-emerald-500/25 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-semibold text-emerald-200 border-emerald-400/40 transition cursor-pointer">
+            🎯 เลือก Level
+          </button>
+          <button id="btnToggleMode" class="glass-pill hover:bg-sky-500/25 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-semibold text-sky-100 transition cursor-pointer">
+            📷 โหมด AR
+          </button>
+          <button id="btnToggleSound" class="glass-pill hover:bg-sky-500/25 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs font-semibold text-sky-100 transition cursor-pointer" title="เปิด/ปิดเสียง">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Large, High-Contrast Clinical Scenario & Question Banner (Optimized for Smartphone Reading) -->
+      <div id="questionBox" class="glass-scenario rounded-2xl p-3.5 sm:p-4 md:p-5 pointer-events-auto max-h-[34vh] sm:max-h-[32vh] overflow-y-auto custom-scroll">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="hudModeBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-cyan-500/25 border border-cyan-400/50 text-cyan-200">
+              🔍 1. Identify the Structure
+            </span>
+            <span id="hudTopic" class="text-xs sm:text-sm font-semibold text-sky-300">
+              Case 1 • Axillary Nerve
+            </span>
+          </div>
+          <span id="hudLevelSubtitle" class="text-[11px] sm:text-xs font-medium text-slate-300 italic">
+            What is the structure?
+          </span>
+        </div>
+        <p id="hudCaseText" class="text-[15px] sm:text-base md:text-lg text-white font-normal leading-relaxed tracking-normal mb-2"></p>
+        <p id="hudQuestionText" class="text-base sm:text-lg md:text-xl font-bold text-amber-300 leading-snug"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 4: EXPLANATION OVERLAY (Larger Smartphone-Readable Fonts)
+       ========================================================= -->
+  <div id="explanationOverlay" class="hidden fixed top-12 sm:top-16 left-0 right-0 z-30 p-3 sm:p-4 pointer-events-none flex justify-center">
+    <div class="glass-scenario rounded-3xl max-w-3xl w-full p-4 sm:p-6 pointer-events-auto max-h-[65vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div id="expStatusBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm sm:text-base font-bold">
+          <!-- Populated dynamically -->
+        </div>
+        <span id="expAnatomyFocus" class="text-xs sm:text-sm px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 font-medium">
+        </span>
+      </div>
+
+      <div id="expCorrectAnswerRow" class="rounded-2xl bg-emerald-500/20 border border-emerald-400/50 px-4 py-2.5 mb-3 text-[15px] sm:text-base font-bold text-emerald-200">
+      </div>
+
+      <div class="overflow-y-auto custom-scroll pr-1.5 space-y-2 text-[15px] sm:text-base text-slate-100 leading-relaxed">
+        <div class="font-bold text-sky-300 text-sm sm:text-base">📚 คำอธิบายทาง Anatomy &amp; Clinical Correlation:</div>
+        <p id="expDetailText"></p>
+      </div>
+
+      <div class="mt-3 pt-2 border-t border-white/10 text-center text-xs sm:text-sm text-emerald-300 font-semibold">
+        👇 จีบนิ้ว หรือ แตะปุ่มสีเขียวด้านล่างเพื่อไปข้อถัดไป
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCREEN 5: ALL CLEAR SCREEN (4-Level Breakdown)
+       ========================================================= -->
+  <div id="allClearOverlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 overflow-y-auto pointer-events-none">
+    <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-8 text-center pointer-events-auto border-emerald-400/50 my-auto">
+      <div class="text-5xl sm:text-6xl mb-2">🏆</div>
+      <h2 class="text-3xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-sky-300 to-amber-300 mb-2">
+        All Clear!
+      </h2>
+      <p id="allClearSubtitle" class="text-slate-200 text-sm sm:text-base mb-5">
+        ยินดีด้วย! คุณผ่านภารกิจวินิจฉัยทางคลินิกครบทุกด่านแล้ว
+      </p>
+
+      <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
+        <div class="rounded-2xl bg-amber-500/15 border border-amber-400/35 p-3 sm:p-3.5">
+          <div class="text-[11px] sm:text-sm text-amber-200 mb-1">คะแนนรวมสุทธิ</div>
+          <div id="finalScoreText" class="text-xl sm:text-3xl font-extrabold text-amber-300">0</div>
+          <div id="finalBaseScoreText" class="text-[10px] sm:text-xs text-amber-100/80 mt-0.5">ปกติ 0 / 20</div>
+        </div>
+        <div class="rounded-2xl bg-orange-500/15 border border-orange-400/35 p-3 sm:p-3.5">
+          <div class="text-[11px] sm:text-sm text-orange-200 mb-1">โบนัสคอมโบ 🔥</div>
+          <div id="finalBonusText" class="text-xl sm:text-3xl font-extrabold text-orange-300">+0</div>
+          <div id="finalMaxStreakText" class="text-[10px] sm:text-xs text-orange-100/80 mt-0.5">ติดกันสูงสุด 0 ข้อ</div>
+        </div>
+        <div class="rounded-2xl bg-emerald-500/15 border border-emerald-400/35 p-3 sm:p-3.5">
+          <div class="text-[11px] sm:text-sm text-emerald-200 mb-1">ความแม่นยำ</div>
+          <div id="finalAccuracyText" class="text-xl sm:text-3xl font-extrabold text-emerald-300">0%</div>
+          <div id="finalAnsweredText" class="text-[10px] sm:text-xs text-emerald-100/80 mt-0.5">ทำไป 0 ข้อ</div>
+        </div>
+      </div>
+
+      <div id="finalBreakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5 text-xs sm:text-sm">
+        <!-- Populated dynamically for Level 1 - Level 4 -->
+      </div>
+
+      <div id="finalRankBadge" class="inline-block px-4 py-2 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 font-semibold text-sm sm:text-base mb-5">
+      </div>
+
+      <div class="flex flex-col sm:flex-row justify-center gap-3">
+        <button id="btnPlayAgain" class="btn-3d px-8 py-3.5 rounded-2xl text-white font-bold text-base cursor-pointer flex items-center justify-center gap-2">
+          <span>🔄</span>
+          <span>เล่นใหม่ตั้งแต่ Level 1</span>
+        </button>
+        <button id="btnBackToMenu" class="px-6 py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-500/40 text-slate-100 font-semibold text-sm sm:text-base cursor-pointer">
+          🏠 กลับหน้าเลือกด่าน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: IN-GAME LEVEL PICKER (Switch Level 1-4 Anytime)
+       ========================================================= -->
+  <div id="levelPickerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 border-sky-400/45">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            <span>🎯</span> เลือกระดับ Level ที่ต้องการทำ
+          </h3>
+          <p class="text-xs text-slate-300 mt-0.5">ข้อละ 1 คะแนน + โบนัส +10 ทุกครั้งที่ตอบถูกติดต่อกัน 5 ข้อ</p>
+        </div>
+        <button id="btnCloseLevelPicker" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-sm font-bold cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div id="levelPickerList" class="space-y-2.5 mb-4">
+        <!-- Populated dynamically with current Level 1-4 scores -->
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-sky-200 pt-2 border-t border-white/10">
+        <span id="pickerTotalScore">คะแนนสะสมปัจจุบัน: 0 / 20</span>
+        <button id="btnViewSummaryNow" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-semibold cursor-pointer">
+          🏆 ดูสรุปคะแนน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN APPLICATION SCRIPT
+       ========================================================= -->
+  <script>
+    /*************************************************************************
+     * 1. LEVEL DATA (4 Progressive Levels × 5 Clinical Cases = 20 Questions)
+     *    - LEVEL 1: ANATOMICAL IDENTIFICATION ("What is the structure?")
+     *    - LEVEL 2: ANATOMICAL FUNCTION ("What does it do?")
+     *    - LEVEL 3: CLINICAL APPLICATION ("What happens if it is injured?")
+     *    - LEVEL 4: CLINICAL REASONING ("Which structure explains the findings?")
+     *    - Alternating 4 Question Modes:
+     *      1. Identify the Structure | 2. Predict the Deficit
+     *      3. Clinical Detective     | 4. Locate the Lesion
+     *************************************************************************/
+    const QUESTION_MODES = {
+      1: {
+        label: "🔍 1. Identify the Structure",
+        badgeClass: "bg-cyan-500/25 border-cyan-400/55 text-cyan-200"
+      },
+      2: {
+        label: "⚡ 2. Predict the Deficit",
+        badgeClass: "bg-amber-500/25 border-amber-400/55 text-amber-200"
+      },
+      3: {
+        label: "🕵️ 3. Clinical Detective",
+        badgeClass: "bg-purple-500/25 border-purple-400/55 text-purple-200"
+      },
+      4: {
+        label: "📍 4. Locate the Lesion",
+        badgeClass: "bg-rose-500/25 border-rose-400/55 text-rose-200"
+      }
+    };
+
+    const LEVEL_DATA = [
+      {
+        levelNumber: 1,
+        levelKey: "L1",
+        levelName: "ANATOMICAL IDENTIFICATION",
+        shortName: "ID ★☆☆☆",
+        coreQuestion: "What is the structure?",
+        description: "พื้นฐาน — ระบุเส้นประสาทหลัก 5 เส้นจากจุดทางผ่านสำคัญ",
+        badgeColor: "#34d399",
+        badgeClass: "text-emerald-300 border-emerald-400/50",
+        questions: [
+          {
+            id: 1,
+            mode: 1,
+            topic: "Axillary Nerve Landmark",
+            case: "เส้นประสาทที่พันรอบ Surgical neck ของกระดูก Humerus และลอดผ่าน Quadrangular space",
+            question: "เส้นประสาทนี้คือข้อใด?",
+            options: [
+              { key: "A", emoji: "🛡️", label: "Axillary nerve", sub: "Surgical neck" },
+              { key: "B", emoji: "⚡", label: "Radial nerve", sub: "Spiral groove" },
+              { key: "C", emoji: "🤙", label: "Ulnar nerve", sub: "Medial epicondyle" },
+              { key: "D", emoji: "✋", label: "Median nerve", sub: "Carpal tunnel" }
+            ],
+            correctAnswer: 0,
+            anatomyFocus: "Axillary nerve & Surgical neck of Humerus",
+            explanation: "คำตอบที่ถูกต้องคือ A. Axillary nerve (C5-C6) พันรอบ Surgical neck ของกระดูก Humerus และลอดผ่าน Quadrangular space จึงเสี่ยงบาดเจ็บเมื่อข้อไหล่หลุดด้านหน้า • ข้ออื่นไม่ถูก: B. Radial nerve อยู่ใน Spiral groove; C. Ulnar nerve พาดหลัง Medial epicondyle; D. Median nerve ลอด Carpal tunnel"
+          },
+          {
+            id: 2,
+            mode: 4,
+            topic: "Musculocutaneous Nerve Course",
+            case: "เส้นประสาทจาก Lateral cord ที่แทงทะลุกล้ามเนื้อ Coracobrachialis ด้านหน้าต้นแขน",
+            question: "เส้นประสาทในตำแหน่งนี้คือข้อใด?",
+            options: [
+              { key: "A", emoji: "✋", label: "Median nerve", sub: "Anterior forearm" },
+              { key: "B", emoji: "💪", label: "Musculocutaneous", sub: "Pierces Coracobrach." },
+              { key: "C", emoji: "🛡️", label: "Axillary nerve", sub: "Shoulder region" },
+              { key: "D", emoji: "🪽", label: "Long thoracic n.", sub: "Chest wall" }
+            ],
+            correctAnswer: 1,
+            anatomyFocus: "Musculocutaneous nerve (Lateral cord)",
+            explanation: "คำตอบที่ถูกต้องคือ B. Musculocutaneous nerve (C5-C7) มีจุดเด่นคือแทงทะลุกล้ามเนื้อ Coracobrachialis และเลี้ยงกล้ามเนื้อด้านหน้าต้นแขนทั้งหมด • ข้ออื่นไม่ถูก: A. Median nerve ไม่ได้แทงทะลุ Coracobrachialis; C. Axillary nerve อยู่รอบข้อไหล่; D. Long thoracic nerve อยู่บนผนังทรวงอกด้านข้าง"
+          },
+          {
+            id: 3,
+            mode: 1,
+            topic: "Radial Nerve & Spiral Groove",
+            case: "เส้นประสาทที่พาดแนบในร่อง Spiral groove ด้านหลังกึ่งกลางกระดูก Humerus",
+            question: "เส้นประสาทที่อยู่ในร่องนี้คือข้อใด?",
+            options: [
+              { key: "A", emoji: "🤙", label: "Ulnar nerve", sub: "Medial side" },
+              { key: "B", emoji: "🛡️", label: "Axillary nerve", sub: "Surgical neck" },
+              { key: "C", emoji: "⚡", label: "Radial nerve", sub: "Mid-shaft humerus" },
+              { key: "D", emoji: "🏹", label: "Suprascapular n.", sub: "Scapular notch" }
+            ],
+            correctAnswer: 2,
+            anatomyFocus: "Radial nerve in Spiral groove",
+            explanation: "คำตอบที่ถูกต้องคือ C. Radial nerve ทอดคู่กับ Profunda brachii artery ใน Spiral (Radial) groove ด้านหลังกึ่งกลางกระดูก Humerus • ข้ออื่นไม่ถูก: A. Ulnar nerve พาดหลัง Medial epicondyle; B. Axillary nerve อยู่ที่ Surgical neck; D. Suprascapular nerve อยู่ที่กระดูกสะบัก"
+          },
+          {
+            id: 4,
+            mode: 4,
+            topic: "Ulnar Nerve & Cubital Tunnel",
+            case: "เส้นประสาทที่พาดด้านหลังปุ่มกระดูก Medial epicondyle ของข้อศอก (จุด Funny bone)",
+            question: "เส้นประสาทที่ผ่านตำแหน่งนี้คือข้อใด?",
+            options: [
+              { key: "A", emoji: "⚡", label: "Radial nerve", sub: "Lateral side" },
+              { key: "B", emoji: "✋", label: "Median nerve", sub: "Cubital fossa" },
+              { key: "C", emoji: "💪", label: "Musculocutaneous", sub: "Anterior arm" },
+              { key: "D", emoji: "🤙", label: "Ulnar nerve", sub: "Cubital tunnel" }
+            ],
+            correctAnswer: 3,
+            anatomyFocus: "Ulnar nerve at Medial epicondyle",
+            explanation: "คำตอบที่ถูกต้องคือ D. Ulnar nerve (Medial cord, C8-T1) พาดผ่านด้านหลัง Medial epicondyle ใน Cubital tunnel ทำให้รู้สึกแปลบเวลาข้อศอกกระแทก • ข้ออื่นไม่ถูก: A. Radial nerve อยู่ด้านข้างข้อศอก; B. Median nerve อยู่ด้านหน้าข้อศอก; C. Musculocutaneous nerve อยู่ที่ต้นแขนด้านหน้า"
+          },
+          {
+            id: 5,
+            mode: 3,
+            topic: "Median Nerve & Carpal Tunnel",
+            case: "เส้นประสาทที่ลอดผ่านช่อง Carpal tunnel บริเวณด้านหน้าข้อมือพร้อมเอ็นงอนิ้วมือ",
+            question: "เส้นประสาทที่ลอดผ่านช่องนี้คือข้อใด?",
+            options: [
+              { key: "A", emoji: "✋", label: "Median nerve", sub: "Carpal tunnel" },
+              { key: "B", emoji: "🤙", label: "Ulnar nerve", sub: "Guyon's canal" },
+              { key: "C", emoji: "⚡", label: "Radial nerve", sub: "Dorsal wrist" },
+              { key: "D", emoji: "🛡️", label: "Axillary nerve", sub: "Shoulder" }
+            ],
+            correctAnswer: 0,
+            anatomyFocus: "Median nerve inside Carpal tunnel",
+            explanation: "คำตอบที่ถูกต้องคือ A. Median nerve ลอดผ่าน Carpal tunnel ใต้ Flexor retinaculum เมื่อถูกกดทับจึงเกิด Carpal tunnel syndrome • ข้ออื่นไม่ถูก: B. Ulnar nerve ผ่าน Guyon's canal (นอก Carpal tunnel); C. Superficial radial nerve อยู่ด้านหลังข้อมือ; D. Axillary nerve อยู่ที่หัวไหล่"
+          }
+        ]
+      },
+      {
+        levelNumber: 2,
+        levelKey: "L2",
+        levelName: "ANATOMICAL FUNCTION",
+        shortName: "Func ★★☆☆",
+        coreQuestion: "What does it do?",
+        description: "ปานกลางต้น — เชื่อมโยงเส้นประสาทกับหน้าที่หลักของกล้ามเนื้อ",
+        badgeColor: "#38bdf8",
+        badgeClass: "text-sky-300 border-sky-400/50",
+        questions: [
+          {
+            id: 6,
+            mode: 2,
+            topic: "Axillary Nerve & Deltoid",
+            case: "Axillary nerve (C5-C6) เลี้ยงกล้ามเนื้อ Deltoid และรับความรู้สึกด้านข้างหัวไหล่",
+            question: "หน้าที่หลักของกล้ามเนื้อ Deltoid คือการเคลื่อนไหวใด?",
+            options: [
+              { key: "A", emoji: "🏹", label: "Abduction 0-15°", sub: "Supraspinatus" },
+              { key: "B", emoji: "🛡️", label: "Abduction 15-90°", sub: "Deltoid muscle" },
+              { key: "C", emoji: "💪", label: "Elbow flexion", sub: "Biceps brachii" },
+              { key: "D", emoji: "⬆️", label: "Wrist extension", sub: "Radial extensors" }
+            ],
+            correctAnswer: 1,
+            anatomyFocus: "Deltoid muscle -> Shoulder Abduction 15-90°",
+            explanation: "คำตอบที่ถูกต้องคือ B. Abduction 15-90° เพราะกล้ามเนื้อ Deltoid (Axillary nerve) เป็นกล้ามเนื้อหลักในการกางข้อไหล่ช่วง 15-90 องศา • ข้ออื่นไม่ถูก: A. กาง 0-15° แรกใช้ Supraspinatus; C. งอข้อศอกใช้ Biceps/Brachialis; D. กระดกข้อมือใช้ Radial nerve"
+          },
+          {
+            id: 7,
+            mode: 1,
+            topic: "Long Thoracic Nerve & Serratus Anterior",
+            case: "Long thoracic nerve (C5-C7) เลี้ยงกล้ามเนื้อ Serratus anterior เพื่อหมุนสะบักขึ้นด้านบน",
+            question: "กล้ามเนื้อนี้จำเป็นต่อการกางแขนในช่วงองศาใด?",
+            options: [
+              { key: "A", emoji: "🏹", label: "Abduction 0-15°", sub: "Initial phase" },
+              { key: "B", emoji: "🔄", label: "Medial rotation", sub: "Subscapularis" },
+              { key: "C", emoji: "🪽", label: "Abduction >90°", sub: "Upward rotation" },
+              { key: "D", emoji: "⚡", label: "Elbow extension", sub: "Triceps brachii" }
+            ],
+            correctAnswer: 2,
+            anatomyFocus: "Serratus anterior -> Abduction >90°",
+            explanation: "คำตอบที่ถูกต้องคือ C. Abduction >90° เพราะ Serratus anterior ช่วยหมุน Glenoid cavity ขึ้นด้านบน ทำให้ยกแขนเหนือระดับไหล่ได้ และยึดขอบสะบักแนบผนังอก • ข้ออื่นไม่ถูก: A. 0-15° ใช้ Supraspinatus; B. หมุนเข้าในใช้ Subscapularis; D. เหยียดศอกใช้ Triceps"
+          },
+          {
+            id: 8,
+            mode: 3,
+            topic: "Musculocutaneous Nerve & Biceps",
+            case: "Biceps brachii (เลี้ยงด้วย Musculocutaneous nerve) เกาะปลายที่ Radial tuberosity",
+            question: "นอกจากการงอข้อศอกแล้ว กล้ามเนื้อนี้ทำหน้าที่ใดได้ทรงพลังที่สุด?",
+            options: [
+              { key: "A", emoji: "👇", label: "Forearm pronation", sub: "Pronator teres" },
+              { key: "B", emoji: "⬆️", label: "Wrist extension", sub: "Radial nerve" },
+              { key: "C", emoji: "🖐️", label: "Finger abduction", sub: "Dorsal interossei" },
+              { key: "D", emoji: "🙌", label: "Forearm supination", sub: "When elbow flexed" }
+            ],
+            correctAnswer: 3,
+            anatomyFocus: "Biceps brachii as prime Forearm Supinator",
+            explanation: "คำตอบที่ถูกต้องคือ D. Forearm supination เพราะเอ็นปลายของ Biceps brachii เกาะที่ Radial tuberosity จึงหงายปลายแขนได้แรงที่สุดขณะข้อศอกงอ • ข้ออื่นไม่ถูก: A. คว่ำแขนใช้ Pronator teres; B. กระดกข้อมือใช้ Radial nerve; C. กางนิ้วใช้ Ulnar nerve"
+          },
+          {
+            id: 9,
+            mode: 2,
+            topic: "Suprascapular Nerve Function",
+            case: "Suprascapular nerve ลอดใต้เอ็นใน Suprascapular notch ไปเลี้ยง Supraspinatus และ Infraspinatus",
+            question: "การเคลื่อนไหวคู่ใดที่อาศัยกล้ามเนื้อทั้งสองมัดนี้?",
+            options: [
+              { key: "A", emoji: "🏹", label: "0-15° ABD & Lat. Rot.", sub: "Supra & Infraspinatus" },
+              { key: "B", emoji: "🏊", label: "Adduction & Ext.", sub: "Latissimus dorsi" },
+              { key: "C", emoji: "💪", label: "Elbow flex & Sup.", sub: "Biceps brachii" },
+              { key: "D", emoji: "✊", label: "Finger flexion", sub: "Median & Ulnar n." }
+            ],
+            correctAnswer: 0,
+            anatomyFocus: "Suprascapular nerve (Supraspinatus & Infraspinatus)",
+            explanation: "คำตอบที่ถูกต้องคือ A. 0-15° Abduction (Supraspinatus) และ Lateral rotation ของข้อไหล่ (Infraspinatus) • ข้ออื่นไม่ถูก: B. Thoracodorsal nerve; C. Musculocutaneous nerve; D. Median และ Ulnar nerve"
+          },
+          {
+            id: 10,
+            mode: 4,
+            topic: "Ulnar Nerve & Intrinsic Hand Muscles",
+            case: "Deep branch of ulnar nerve เลี้ยงกล้ามเนื้อ Interossei (DAB/PAD) และ Adductor pollicis",
+            question: "หากแขนงประสาทนี้บาดเจ็บ จะอ่อนแรงในการเคลื่อนไหวใดชัดเจนที่สุด?",
+            options: [
+              { key: "A", emoji: "🤏", label: "Thumb opposition", sub: "Median nerve" },
+              { key: "B", emoji: "🖐️", label: "Finger ABD / ADD", sub: "Interossei (DAB/PAD)" },
+              { key: "C", emoji: "⬆️", label: "Wrist extension", sub: "Radial nerve" },
+              { key: "D", emoji: "💪", label: "Elbow flexion", sub: "Musculocutaneous" }
+            ],
+            correctAnswer: 1,
+            anatomyFocus: "Deep branch of Ulnar nerve (Interossei DAB/PAD)",
+            explanation: "คำตอบที่ถูกต้องคือ B. Finger abduction & adduction (DAB = Dorsal abduct, PAD = Palmar adduct) ซึ่งควบคุมโดยกล้ามเนื้อ Interossei ที่เลี้ยงด้วย Deep branch of ulnar nerve • ข้ออื่นไม่ถูก: A. Thumb opposition ใช้ Median nerve; C. กระดกข้อมือใช้ Radial nerve; D. งอศอกใช้ Musculocutaneous nerve"
+          }
+        ]
+      },
+      {
+        levelNumber: 3,
+        levelKey: "L3",
+        levelName: "CLINICAL APPLICATION",
+        shortName: "Clin ★★★☆",
+        coreQuestion: "What happens if it is injured?",
+        description: "ปานกลาง-ยาก — วิเคราะห์อาการและ Clinical Presentation จากเคสคลินิก",
+        badgeColor: "#fbbf24",
+        badgeClass: "text-amber-300 border-amber-400/50",
+        questions: [
+          {
+            id: 11,
+            mode: 2,
+            topic: "Erb-Duchenne Palsy",
+            case: "ทารกคลอดยากภาวะไหล่ติด (Shoulder dystocia) จน Upper trunk (C5-C6) ฉีกขาด ทำให้ Deltoid, Infraspinatus และ Biceps brachii เป็นอัมพาต",
+            question: "ลักษณะความผิดรูป (Deformity) ที่ตรวจพบใน Erb-Duchenne palsy คือข้อใด?",
+            options: [
+              { key: "A", emoji: "🦅", label: "Total claw hand", sub: "C8-T1 injury" },
+              { key: "B", emoji: "🐒", label: "Ape hand", sub: "Median nerve" },
+              { key: "C", emoji: "🤵", label: "Waiter's tip", sub: "Adducted & pronated" },
+              { key: "D", emoji: "🪽", label: "Winged scapula", sub: "Long thoracic n." }
+            ],
+            correctAnswer: 2,
+            anatomyFocus: "Erb-Duchenne palsy (Upper trunk C5-C6) -> Waiter's tip",
+            explanation: "คำตอบที่ถูกต้องคือ C. Waiter's tip deformity (แขนหุบเข้าลำตัว, หมุนเข้าใน, ข้อศอกเหยียด, ปลายแขนคว่ำ) จากการสูญเสีย C5-C6 (Abductors, Lateral rotators, Elbow flexors, Supinators) • ข้ออื่นไม่ถูก: A. Total claw hand คือ Klumpke palsy; B. Ape hand คือ Median nerve; D. Winged scapula คือ Long thoracic nerve"
+          },
+          {
+            id: 12,
+            mode: 3,
+            topic: "Long Thoracic Nerve Injury",
+            case: "หญิงหลังผ่าตัดเลาะต่อมน้ำเหลืองรักแร้ บาดเจ็บ Long thoracic nerve ทำให้ไม่สามารถยกแขนกางเกิน 90° ได้",
+            question: "การตรวจร่างกายใดจะให้ผลบวกชัดเจนและยืนยันภาวะนี้?",
+            options: [
+              { key: "A", emoji: "🙏", label: "Phalen's test", sub: "Carpal tunnel" },
+              { key: "B", emoji: "📄", label: "Froment's sign", sub: "Ulnar nerve" },
+              { key: "C", emoji: "👌", label: "Flat OK sign", sub: "AIN syndrome" },
+              { key: "D", emoji: "🪽", label: "Winged scapula", sub: "Wall push-up test" }
+            ],
+            correctAnswer: 3,
+            anatomyFocus: "Long thoracic nerve injury -> Winged scapula",
+            explanation: "คำตอบที่ถูกต้องคือ D. Winged scapula เมื่อให้ผู้ป่วยใช้มือยันกำแพง (Wall push-up test) ขอบด้านในของสะบักจะยื่นนูนออกมาเพราะ Serratus anterior เป็นอัมพาต • ข้ออื่นไม่ถูก: A. Phalen's test ตรวจ Median nerve; B. Froment's sign ตรวจ Ulnar nerve; C. Flat OK sign ตรวจ AIN"
+          },
+          {
+            id: 13,
+            mode: 2,
+            topic: "Radial Nerve Injury (Spiral Groove)",
+            case: "ชายอุบัติเหตุรถจักรยานยนต์ กระดูก Mid-shaft humerus หัก บาดเจ็บ Radial nerve บริเวณ Spiral groove",
+            question: "อาการทางคลินิกใดที่คาดว่าจะตรวจพบในผู้ป่วยรายนี้?",
+            options: [
+              { key: "A", emoji: "⚡", label: "Wrist drop + 1st web", sub: "Extensors & sensory" },
+              { key: "B", emoji: "✋", label: "Thenar atrophy", sub: "Median nerve" },
+              { key: "C", emoji: "🤙", label: "Ulnar claw hand", sub: "Ulnar nerve" },
+              { key: "D", emoji: "🛡️", label: "Regimental badge", sub: "Axillary nerve" }
+            ],
+            correctAnswer: 0,
+            anatomyFocus: "Radial nerve at Spiral groove -> Wrist drop & 1st dorsal web space",
+            explanation: "คำตอบที่ถูกต้องคือ A. Wrist drop ร่วมกับชาบริเวณ First dorsal web space เพราะ Radial nerve เลี้ยงกลุ่ม Extensors ของข้อมือ/นิ้วมือ และให้แขนง Superficial radial nerve รับความรู้สึกง่ามนิ้วหัวแม่มือ-ชี้ด้านหลังมือ • ข้ออื่นไม่ถูก: B. Median nerve; C. Ulnar nerve; D. Axillary nerve"
+          },
+          {
+            id: 14,
+            mode: 3,
+            topic: "Klumpke Palsy",
+            case: "ชายตกจากต้นไม้แล้วคว้ากิ่งไม้ไว้จนแขนถูกกระชากกางขึ้นอย่างรุนแรง (Hyperabduction) ส่งผลให้ Lower trunk (C8-T1) และใยประสาท Sympathetic ระดับ T1 ฉีกขาด",
+            question: "กลุ่มอาการทางคลินิกคู่ใดที่สอดคล้องกับ Klumpke palsy รายนี้?",
+            options: [
+              { key: "A", emoji: "⬇️", label: "Wrist drop", sub: "+ Dorsal numbness" },
+              { key: "B", emoji: "👁️", label: "Total claw + Horner", sub: "Ptosis, Miosis" },
+              { key: "C", emoji: "🤵", label: "Waiter's tip", sub: "+ Lateral arm numb" },
+              { key: "D", emoji: "🪽", label: "Winged scapula", sub: "+ Weak ABD >90°" }
+            ],
+            correctAnswer: 1,
+            anatomyFocus: "Klumpke palsy (C8-T1) + T1 Sympathetic (Horner syndrome)",
+            explanation: "คำตอบที่ถูกต้องคือ B. Total claw hand + Horner syndrome (Ptosis, Miosis, Anhidrosis) เพราะการฉีกขาดของ C8-T1 ทำให้กล้ามเนื้อเล็กในมือทั้งหมดเป็นอัมพาต และ T1 preganglionic sympathetic fibers ที่ผ่าน White ramus communicans เสียหายจึงเกิด Horner syndrome ซีกเดียวกัน • ข้ออื่นไม่ถูก: A. Radial nerve; C. Erb-Duchenne palsy; D. Long thoracic nerve"
+          },
+          {
+            id: 15,
+            mode: 4,
+            topic: "Posterior Cord Injury",
+            case: "ชายใช้ไม้ค้ำยันกดรักแร้เป็นเวลานานจน Posterior cord บาดเจ็บ ส่งผลกระทบต่อทั้ง Axillary nerve และ Radial nerve พร้อมกัน",
+            question: "ชุดอาการทางคลินิกใดที่จะตรวจพบในการบาดเจ็บระดับ Posterior cord?",
+            options: [
+              { key: "A", emoji: "💪", label: "Weak elbow flexion", sub: "+ Lat. forearm numb" },
+              { key: "B", emoji: "✋", label: "Thenar atrophy", sub: "+ Loss of opposition" },
+              { key: "C", emoji: "⚡", label: "Wrist drop + Deltoid", sub: "& Triceps weakness" },
+              { key: "D", emoji: "📄", label: "Froment's sign", sub: "+ Pinky numbness" }
+            ],
+            correctAnswer: 2,
+            anatomyFocus: "Posterior cord injury (Axillary + Radial deficits)",
+            explanation: "คำตอบที่ถูกต้องคือ C. Wrist drop + Deltoid & Triceps weakness เพราะ Posterior cord แตกเป็นทั้ง Axillary nerve (เลี้ยง Deltoid) และ Radial nerve (เลี้ยง Triceps และกลุ่ม Extensors ของข้อมือ) • ข้ออื่นไม่ถูก: A. Musculocutaneous nerve (Lateral cord); B. Median nerve; D. Ulnar nerve (Medial cord)"
+          }
+        ]
+      },
+      {
+        levelNumber: 4,
+        levelKey: "L4",
+        levelName: "CLINICAL REASONING",
+        shortName: "Reas ★★★★",
+        coreQuestion: "Which structure explains the findings?",
+        description: "ระดับยาก — เชื่อมโยง Clinical Findings และแยกตำแหน่งรอยโรคเชิงลึก",
+        badgeColor: "#fb7185",
+        badgeClass: "text-rose-300 border-rose-400/50",
+        questions: [
+          {
+            id: 16,
+            mode: 4,
+            topic: "Radial Nerve Injury at Different Levels",
+            case: "เปรียบเทียบผู้ป่วย Wrist drop 2 ราย: รายที่ 1 เหยียดข้อศอกไม่ได้ (Triceps อ่อนแรง) ส่วนรายที่ 2 เหยียดข้อศอกได้เกือบปกติ แต่กระดกข้อมือไม่ได้และชาบริเวณ First dorsal web space",
+            question: "ตำแหน่งรอยโรคของ Radial nerve ในผู้ป่วยรายที่ 1 และรายที่ 2 คือข้อใดตามลำดับ?",
+            options: [
+              { key: "A", emoji: "🦴", label: "Spiral groove vs Wrist", sub: "Distal levels" },
+              { key: "B", emoji: "💪", label: "Supinator vs Axilla", sub: "Reversed order" },
+              { key: "C", emoji: "🤙", label: "Cubital vs Guyon's", sub: "Ulnar nerve sites" },
+              { key: "D", emoji: "⚡", label: "Axilla vs Spiral groove", sub: "Triceps lost vs spared" }
+            ],
+            correctAnswer: 3,
+            anatomyFocus: "Radial nerve localization: Axilla vs Spiral groove",
+            explanation: "คำตอบที่ถูกต้องคือ D. Axilla (รายที่ 1) vs Mid-shaft Spiral groove (รายที่ 2) เพราะในรักแร้แขนงที่ไปเลี้ยง Triceps ยังไม่ได้แยกออกจึงเสียแรงเหยียดข้อศอกร่วมกับ Wrist drop ส่วนที่ Spiral groove แขนงไปเลี้ยง Long และ Medial heads ของ Triceps แยกออกไปแล้ว แรงเหยียดข้อศอกจึงยังคงเหลืออยู่แต่เกิด Wrist drop และชา First dorsal web space • ข้ออื่นไม่ถูก: A. ที่ข้อมือเป็น Superficial radial (ชาอย่างเดียวไม่มี Wrist drop); B. สลับลำดับกัน; C. เป็นตำแหน่งของ Ulnar nerve"
+          },
+          {
+            id: 17,
+            mode: 3,
+            topic: "Posterior Interosseous Nerve Syndrome",
+            case: "ชายอายุ 35 ปี กระดูก Radial head หักเคลื่อน ไม่สามารถเหยียดนิ้วมือที่ข้อ MCP joints ได้ (Finger drop) แต่ยังกระดกข้อมือขึ้นได้โดยข้อมือเอียงไปด้านหัวแม่มือ (Radial deviation) และ \"ไม่มีอาการชาเลย\"",
+            question: "แขนงประสาทใดบาดเจ็บ และกล้ามเนื้อใดที่ยังทำงานจึงทำให้ข้อมือกระดกเอียงด้าน Radial?",
+            options: [
+              { key: "A", emoji: "🦴", label: "PIN + ECRL intact", sub: "Pure motor branch" },
+              { key: "B", emoji: "🤚", label: "Superf. radial + ECU", sub: "Sensory branch" },
+              { key: "C", emoji: "⚡", label: "Axillary radial + Tri.", sub: "Proximal lesion" },
+              { key: "D", emoji: "👌", label: "AIN + FCR intact", sub: "Median branch" }
+            ],
+            correctAnswer: 0,
+            anatomyFocus: "Posterior interosseous nerve (PIN) vs ECRL",
+            explanation: "คำตอบที่ถูกต้องคือ A. Posterior interosseous nerve (PIN) + ECRL intact เพราะ PIN เป็นแขนง Pure motor ของ Radial nerve ที่ลอดผ่าน Supinator ใกล้ Radial head จึงไม่มีอาการชา (Superficial radial ปกติ) และทำให้ Extensor digitorum กับ ECU อ่อนแรง แต่ Extensor carpi radialis longus (ECRL) รับแขนงก่อนแยกเป็น PIN จึงยังกระดกข้อมือเอียง Radial ได้ • ข้ออื่นไม่ถูก: B. Superficial radial รับความรู้สึกอย่างเดียว; C. Axilla ทำให้ Wrist drop สมบูรณ์; D. AIN เป็นแขนง Median nerve"
+          },
+          {
+            id: 18,
+            mode: 4,
+            topic: "Pronator Teres Syndrome",
+            case: "ชายอายุ 45 ปี ชานิ้วหัวแม่มือถึงครึ่งนอกนิ้วนาง ร่วมกับ \"สูญเสียความรู้สึกบริเวณกลางฝ่ามือ (Central palm)\" และมีอาการปวดร้าวปลายแขนด้านหน้ามากขึ้นเมื่อออกแรงคว่ำแขนต้านแรงต้าน",
+            question: "ภาวะใดอธิบายอาการชา Central palm ร่วมกับปวดขณะคว่ำปลายแขนได้แม่นยำที่สุด?",
+            options: [
+              { key: "A", emoji: "⌚", label: "Carpal tunnel synd.", sub: "Central palm spared" },
+              { key: "B", emoji: "💪", label: "Pronator teres synd.", sub: "Proximal median n." },
+              { key: "C", emoji: "👌", label: "AIN syndrome", sub: "Pure motor (no numb)" },
+              { key: "D", emoji: "🤙", label: "Guyon's canal synd.", sub: "Ulnar nerve" }
+            ],
+            correctAnswer: 1,
+            anatomyFocus: "Pronator teres syndrome vs Carpal tunnel (Palmar cutaneous br.)",
+            explanation: "คำตอบที่ถูกต้องคือ B. Pronator teres syndrome เพราะ Median nerve ถูกกดทับระหว่าง 2 หัวของกล้ามเนื้อ Pronator teres ซึ่งอยู่เหนือ (Proximal) ต่อจุดแยกของ Palmar cutaneous branch ดังนั้นจึงชาบริเวณ Central palm ด้วยและปวดเมื่อคว่ำแขนต้านแรง • ข้ออื่นไม่ถูก: A. Carpal tunnel syndrome ไม่ชา Central palm เพราะ Palmar cutaneous branch ข้ามเหนือ Tunnel; C. AIN ไม่มีอาการชา; D. Guyon's canal เป็น Ulnar nerve (ชานิ้วก้อย)"
+          },
+          {
+            id: 19,
+            mode: 3,
+            topic: "Anterior Interosseous Nerve Syndrome",
+            case: "หญิงอายุ 32 ปี ปวดปลายแขนแล้วไม่สามารถทำท่าจีบนิ้ว \"OK sign\" ได้ โดยข้อ IP นิ้วหัวแม่มือและข้อ DIP นิ้วชี้แบนราบไม่โค้งงอ แต่ตรวจการรับความรู้สึกที่ฝ่ามือและนิ้วมือทุกนิ้ว \"ปกติทั้งหมด\"",
+            question: "แขนงประสาทใดที่อธิบายความอ่อนแรงของ FPL และ Lateral FDP โดยไม่มีอาการชาเลย?",
+            options: [
+              { key: "A", emoji: "👍", label: "Recurrent median br.", sub: "Thenar muscles only" },
+              { key: "B", emoji: "🦴", label: "PIN (Radial branch)", sub: "Finger drop" },
+              { key: "C", emoji: "👌", label: "AIN (Median branch)", sub: "Pure motor deficit" },
+              { key: "D", emoji: "📄", label: "Deep ulnar branch", sub: "Froment's sign" }
+            ],
+            correctAnswer: 2,
+            anatomyFocus: "Anterior interosseous nerve (AIN) syndrome (Kiloh-Nevin)",
+            explanation: "คำตอบที่ถูกต้องคือ C. Anterior interosseous nerve (AIN) แขนง Pure motor ของ Median nerve เลี้ยง FPL (งอ IP นิ้วหัวแม่มือ), Lateral half of FDP (งอ DIP นิ้วชี้-กลาง) และ Pronator quadratus เมื่อบาดเจ็บจึงทำท่า OK sign ไม่ได้โดยไม่มีอาการชา • ข้ออื่นไม่ถูก: A. Recurrent branch เลี้ยงกล้ามเนื้อ Thenar ไม่ได้งอปลายนิ้วชี้; B. PIN ทำให้เกิด Finger drop; D. Deep ulnar branch ทำให้เกิด Positive Froment's sign"
+          },
+          {
+            id: 20,
+            mode: 1,
+            topic: "Neurogenic Thoracic Outlet Syndrome",
+            case: "หญิงอายุ 29 ปี มีกระดูกซี่โครงคอผิดปกติ (Cervical rib) มาด้วยอาการปวดชาร้าวด้านในปลายแขนและนิ้วก้อย-นิ้วนาง ร่วมกับกล้ามเนื้อมือฝ่อลีบทั้งฝั่ง Thenar และ Hypothenar อาการแย่ลงเมื่อยกแขนสูง",
+            question: "โครงสร้างใดของ Brachial plexus ที่ถูกกดทับในช่อง Interscalene triangle ในภาวะ Neurogenic TOS?",
+            options: [
+              { key: "A", emoji: "🤵", label: "Upper trunk (C5-C6)", sub: "Erb's palsy" },
+              { key: "B", emoji: "💪", label: "Lateral cord", sub: "Musculocutaneous" },
+              { key: "C", emoji: "⚡", label: "Posterior cord", sub: "Axillary & Radial" },
+              { key: "D", emoji: "🦴", label: "Lower trunk (C8-T1)", sub: "Neurogenic TOS" }
+            ],
+            correctAnswer: 3,
+            anatomyFocus: "Neurogenic TOS -> Lower trunk (C8-T1) compression",
+            explanation: "คำตอบที่ถูกต้องคือ D. Lower trunk (C8-T1) เพราะ Cervical rib หรือ Fibrous band จะกดทับ Lower trunk ในช่อง Interscalene triangle ทำให้ชาตามแนว C8-T1 (ด้านในปลายแขนและนิ้วก้อย) และกล้ามเนื้อเล็กในมือทั้งฝั่ง Thenar (T1 ผ่าน Median) และ Hypothenar/Interossei (C8-T1 ผ่าน Ulnar) ฝ่อลีบ (Gilliatt-Sumner hand) • ข้ออื่นไม่ถูก: A. Upper trunk (C5-C6) กระทบไหล่และข้อศอก; B. Lateral cord ไม่เลี้ยงกล้ามเนื้อเล็กในมือ; C. Posterior cord ทำให้ Deltoid และ Extensors อ่อนแรง"
+          }
+        ]
+      }
+    ];
+
+    // Flatten questions while keeping full level metadata (4 Levels × 5 Questions = 20 Cases)
+    const ALL_CASES = [];
+    LEVEL_DATA.forEach((lvl) => {
+      lvl.questions.forEach((q, idxInLevel) => {
+        ALL_CASES.push({
+          ...q,
+          levelNumber: lvl.levelNumber,
+          levelKey: lvl.levelKey,
+          levelName: lvl.levelName,
+          shortName: lvl.shortName,
+          coreQuestion: lvl.coreQuestion,
+          badgeColor: lvl.badgeColor,
+          badgeClass: lvl.badgeClass,
+          idxInLevel: idxInLevel + 1,
+          totalInLevel: lvl.questions.length
+        });
+      });
+    });
+
+    /*************************************************************************
+     * 2. AUDIO ENGINE (Procedural Web Audio via Tone.js with Safe Fallback)
+     *************************************************************************/
+    const SoundFX = {
+      enabled: true,
+      ready: false,
+      synth: null,
+      poly: null,
+      async init() {
+        try {
+          if (typeof Tone === "undefined") return;
+          await Tone.start();
+          if (!this.synth) {
+            this.synth = new Tone.Synth({
+              oscillator: { type: "triangle" },
+              envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+            }).toDestination();
+            this.poly = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "sine" },
+              envelope: { attack: 0.02, decay: 0.2, sustain: 0.1, release: 0.35 }
+            }).toDestination();
+          }
+          this.ready = true;
+        } catch (err) {
+          console.warn("Audio init skipped:", err);
+        }
+      },
+      playGrab() {
+        if (!this.enabled || !this.ready) return;
+        try { this.synth.triggerAttackRelease("E5", "16n"); } catch (_) {}
+      },
+      playMiss() {
+        if (!this.enabled || !this.ready) return;
+        try { this.synth.triggerAttackRelease("C3", "16n"); } catch (_) {}
+      },
+      playClick() {
+        if (!this.enabled || !this.ready) return;
+        try { this.synth.triggerAttackRelease("G5", "16n"); } catch (_) {}
+      },
+      playCorrect() {
+        if (!this.enabled || !this.ready) return;
+        try {
+          const now = Tone.now();
+          this.poly.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+          this.poly.triggerAttackRelease(["C6"], "4n", now + 0.12);
+        } catch (_) {}
+      },
+      playStreakBonus() {
+        if (!this.enabled || !this.ready) return;
+        try {
+          const now = Tone.now();
+          this.poly.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+          this.poly.triggerAttackRelease(["F5", "A5", "C6"], "16n", now + 0.10);
+          this.poly.triggerAttackRelease(["G5", "B5", "D6"], "16n", now + 0.20);
+          this.poly.triggerAttackRelease(["C6", "E6", "G6"], "4n", now + 0.30);
+        } catch (_) {}
+      },
+      playWrong() {
+        if (!this.enabled || !this.ready) return;
+        try {
+          const now = Tone.now();
+          this.synth.triggerAttackRelease("Eb3", "8n", now);
+          this.synth.triggerAttackRelease("C3", "4n", now + 0.14);
+        } catch (_) {}
+      },
+      playAllClear() {
+        if (!this.enabled || !this.ready) return;
+        try {
+          const now = Tone.now();
+          this.poly.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+          this.poly.triggerAttackRelease(["D5", "F#5", "A5"], "8n", now + 0.15);
+          this.poly.triggerAttackRelease(["G5", "B5", "D6"], "4n", now + 0.30);
+          this.poly.triggerAttackRelease(["C5", "E5", "G5", "C6"], "2n", now + 0.48);
+        } catch (_) {}
+      }
+    };
+
+    /*************************************************************************
+     * 3. DOM ELEMENTS & GLOBAL STATE
+     *************************************************************************/
+    const videoEl = document.getElementById("webcam");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const startScreen = document.getElementById("startScreen");
+    const instructionOverlay = document.getElementById("instructionOverlay");
+    const topHud = document.getElementById("topHud");
+    const explanationOverlay = document.getElementById("explanationOverlay");
+    const allClearOverlay = document.getElementById("allClearOverlay");
+    const noHandWarning = document.getElementById("noHandWarning");
+    const cameraInitBadge = document.getElementById("cameraInitBadge");
+
+    const hudLevelBadge = document.getElementById("hudLevelBadge");
+    const hudProgress = document.getElementById("hudProgress");
+    const hudScore = document.getElementById("hudScore");
+    const hudStreak = document.getElementById("hudStreak");
+    const hudModeBadge = document.getElementById("hudModeBadge");
+    const hudLevelSubtitle = document.getElementById("hudLevelSubtitle");
+    const hudTopic = document.getElementById("hudTopic");
+    const hudCaseText = document.getElementById("hudCaseText");
+    const hudQuestionText = document.getElementById("hudQuestionText");
+    const btnToggleMode = document.getElementById("btnToggleMode");
+    const btnToggleSound = document.getElementById("btnToggleSound");
+    const levelPickerModal = document.getElementById("levelPickerModal");
+    const levelPickerList = document.getElementById("levelPickerList");
+    const selectedLevelNotice = document.getElementById("selectedLevelNotice");
+
+    // Game States: 'START' | 'INSTRUCTIONS' | 'PLAYING' | 'EXPLANATION' | 'ALL_CLEAR'
+    const game = {
+      state: "START",
+      selectedStartLevel: 0, // 0..3 (Level 1 to Level 4)
+      startCaseIndex: 0,
+      caseIndex: 0,
+      score: 0,
+      bonusScore: 0,         // +10 bonus every 5 consecutive correct answers
+      streak: 0,             // Current consecutive correct answers
+      maxStreak: 0,          // Best streak in current run
+      streakBonusCount: 0,   // Number of times +10 streak bonus was awarded
+      correctCount: 0,
+      answeredCount: 0,
+      questionResults: {},   // Maps case.id (1..20) -> true/false (1 point per question + streak bonus)
+      levelPickerOpen: false,
+      levelStats: {
+        L1: { name: "L1: ID", correct: 0, total: 5 },
+        L2: { name: "L2: Func", correct: 0, total: 5 },
+        L3: { name: "L3: Clin", correct: 0, total: 5 },
+        L4: { name: "L4: Reas", correct: 0, total: 5 }
+      },
+      cards: [],
+      draggedCard: null,
+      dropZone: { x: 0, y: 0, w: 0, h: 0, isHovering: false },
+      canvasButton: { visible: false, x: 0, y: 0, w: 260, h: 72, label: "เริ่มเกม!", color: "#10b981", darkColor: "#047857", action: null, hovered: false, cooldownUntil: 0 },
+      particles: [],
+      levelBanner: { text: "", sub: "", alpha: 0, timer: 0 },
+      lastTime: 0
+    };
+
+    // MediaPipe Hand Tracking State (updated asynchronously in onResults, NEVER draws directly)
+    const handState = {
+      cameraEnabled: false,
+      cameraActive: false,
+      handsInstance: null,
+      cameraInstance: null,
+      detected: false,
+      landmarks: null,       // 21 landmarks in canvas coordinates
+      rawX: 0,
+      rawY: 0,
+      isPinching: false,
+      pinchDistance: 999
+    };
+
+    // Unified Pointer / Cursor State (merges AR Hand Tracking & Mouse/Touch Fallback)
+    const pointer = {
+      mode: "AR",            // 'AR' or 'MOUSE'
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+      active: false,         // true when hand detected or mouse/touch used
+      isDown: false,         // current pinch or mouse/touch down
+      wasDown: false,        // previous frame state for edge detection
+      status: "NORMAL",      // 'NORMAL' | 'HOVER' | 'MISS' | 'GRAB'
+      missFlashUntil: 0,
+      grabFlashUntil: 0,
+      mouseDown: false,
+      mouseX: window.innerWidth / 2,
+      mouseY: window.innerHeight / 2,
+      lastMouseMoveTime: 0
+    };
+
+    // Standard MediaPipe Hands 21-landmark connections for full Hand Tracking visualization
+    const HAND_CONNECTIONS = [
+      [0, 1], [1, 2], [2, 3], [3, 4],       // Thumb
+      [0, 5], [5, 6], [6, 7], [7, 8],       // Index
+      [5, 9], [9, 10], [10, 11], [11, 12],  // Middle
+      [9, 13], [13, 14], [14, 15], [15, 16],// Ring
+      [13, 17], [17, 18], [18, 19], [19, 20],// Pinky
+      [0, 17]                                // Palm base
+    ];
+
+    /*************************************************************************
+     * 4. UTILITY FUNCTIONS (Toast, Coordinate Mapping, Geometry, Particles)
+     *************************************************************************/
+    let toastTimeout = null;
+    function showToast(msg, duration = 3500) {
+      const el = document.getElementById("statusToast");
+      document.getElementById("statusToastText").textContent = msg;
+      el.classList.remove("hidden");
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add("hidden"), duration);
+    }
+
+    /**
+     * Maps MediaPipe normalized landmark (0..1) onto the full-screen canvas,
+     * mirroring X (1 - lm.x) to prevent reversed camera behavior and matching
+     * CSS object-fit: cover aspect ratio accurately.
+     */
+    function mapLandmarkToCanvas(lm) {
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const vw = videoEl.videoWidth || 1280;
+      const vh = videoEl.videoHeight || 720;
+      const videoRatio = vw / vh;
+      const canvasRatio = cw / ch;
+
+      let drawW = cw;
+      let drawH = ch;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (canvasRatio > videoRatio) {
+        drawW = cw;
+        drawH = cw / videoRatio;
+        offsetY = (ch - drawH) / 2;
+      } else {
+        drawH = ch;
+        drawW = ch * videoRatio;
+        offsetX = (cw - drawW) / 2;
+      }
+
+      return {
+        x: offsetX + (1 - lm.x) * drawW, // Mirror horizontally (ป้องกันกล้องกลับด้าน)
+        y: offsetY + lm.y * drawH
+      };
+    }
+
+    function pointInRect(px, py, r) {
+      return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+    }
+
+    function spawnParticles(x, y, color, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 6;
+        game.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 3 + Math.random() * 5,
+          color,
+          life: 1,
+          decay: 0.018 + Math.random() * 0.02
+        });
+      }
+    }
+
+    function spawnConfettiBurst() {
+      const colors = ["#38bdf8", "#34d399", "#fbbf24", "#fb7185", "#a78bfa"];
+      for (let i = 0; i < 90; i++) {
+        game.particles.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 140,
+          vx: (Math.random() - 0.5) * 4,
+          vy: 2 + Math.random() * 4.5,
+          size: 5 + Math.random() * 6,
+          color: colors[i % colors.length],
+          life: 1.4,
+          decay: 0.006 + Math.random() * 0.006
+        });
+      }
+    }
+
+    /*************************************************************************
+     * 5. MEDIAPIPE HANDS INITIALIZATION & DECOUPLED onResults()
+     *************************************************************************/
+    async function initWebcamAndMediaPipe() {
+      if (handState.cameraActive) {
+        handState.cameraEnabled = true;
+        pointer.mode = "AR";
+        videoEl.classList.remove("hidden");
+        cameraInitBadge.textContent = "✅ กล้อง AR พร้อมใช้งาน";
+        cameraInitBadge.className = "text-xs px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200";
+        updateModeButtonUI();
+        showToast("สลับกลับเป็นโหมดกล้อง AR แล้ว");
+        return true;
+      }
+
+      cameraInitBadge.textContent = "กำลังเปิดกล้อง & โหลด AI...";
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("เบราว์เซอร์ไม่รองรับกล้องเว็บแคม");
+        }
+        if (typeof Hands === "undefined" || typeof Camera === "undefined") {
+          throw new Error("ไม่สามารถโหลด MediaPipe Hands CDN ได้");
+        }
+
+        const hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        const isMobileScreen = window.innerWidth < 768;
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: isMobileScreen ? 0 : 1, // Faster tracking FPS on smartphones
+          minDetectionConfidence: 0.62,
+          minTrackingConfidence: 0.58
+        });
+
+        // Decoupled callback: ONLY updates handState; drawLoop handles all rendering
+        hands.onResults(onMediaPipeResults);
+        handState.handsInstance = hands;
+
+        const camera = new Camera(videoEl, {
+          onFrame: async () => {
+            if (handState.cameraEnabled && handState.handsInstance) {
+              try {
+                await handState.handsInstance.send({ image: videoEl });
+              } catch (_) {}
+            }
+          },
+          facingMode: "user", // Always open front-facing selfie camera on smartphones
+          width: isMobileScreen ? 640 : 1280,
+          height: isMobileScreen ? 480 : 720
+        });
+
+        await camera.start();
+        handState.cameraInstance = camera;
+        handState.cameraEnabled = true;
+        handState.cameraActive = true;
+        pointer.mode = "AR";
+
+        videoEl.classList.remove("hidden");
+        cameraInitBadge.textContent = "✅ กล้อง AR พร้อมใช้งาน";
+        cameraInitBadge.className = "text-xs px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200";
+        updateModeButtonUI();
+        return true;
+      } catch (err) {
+        console.warn("MediaPipe / Webcam fallback triggered:", err);
+        enableMouseFallbackMode("ไม่สามารถเปิดกล้องได้ — สลับเป็นโหมดเมาส์/สัมผัสอัตโนมัติ");
+        return false;
+      }
+    }
+
+    function enableMouseFallbackMode(toastMessage) {
+      handState.cameraEnabled = false;
+      handState.detected = false;
+      handState.landmarks = null;
+      pointer.mode = "MOUSE";
+      videoEl.classList.add("hidden");
+      noHandWarning.classList.add("hidden");
+
+      cameraInitBadge.textContent = "🖱️ โหมดเมาส์ / สัมผัส (Fallback)";
+      cameraInitBadge.className = "text-xs px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200";
+      updateModeButtonUI();
+      if (toastMessage) showToast(toastMessage);
+    }
+
+    function updateModeButtonUI() {
+      if (pointer.mode === "AR" && handState.cameraEnabled) {
+        btnToggleMode.textContent = "📷 โหมด AR (สลับเมาส์)";
+      } else {
+        btnToggleMode.textContent = "🖱️ โหมดเมาส์ (เปิดกล้อง)";
+      }
+    }
+
+    /**
+     * MediaPipe Hands callback — strictly computes tracking data & Pythagorean pinch distance.
+     * Rendering happens exclusively inside requestAnimationFrame(drawLoop).
+     */
+    function onMediaPipeResults(results) {
+      if (!handState.cameraEnabled) return;
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const rawLandmarks = results.multiHandLandmarks[0];
+        const mapped = rawLandmarks.map(mapLandmarkToCanvas);
+
+        const thumbTip = mapped[4];   // Thumb Tip
+        const indexTip = mapped[8];   // Index Finger Tip
+        const wrist = mapped[0];      // Wrist (for scale reference)
+        const middleMcp = mapped[9];  // Middle Finger MCP (for scale reference)
+
+        // Mandatory Pythagorean theorem for Thumb-Index distance
+        const dx = thumbTip.x - indexTip.x;
+        const dy = thumbTip.y - indexTip.y;
+        const pinchDist = Math.sqrt(dx * dx + dy * dy);
+
+        // Adaptive pinch threshold scaled to hand size on screen (with hysteresis)
+        const palmDx = wrist.x - middleMcp.x;
+        const palmDy = wrist.y - middleMcp.y;
+        const palmSize = Math.sqrt(palmDx * palmDx + palmDy * palmDy);
+        const baseThreshold = Math.max(34, Math.min(82, palmSize * 0.34));
+
+        const wasPinching = handState.isPinching;
+        const isNowPinching = wasPinching
+          ? pinchDist < baseThreshold * 1.32  // Hysteresis prevents accidental drop while dragging
+          : pinchDist < baseThreshold;
+
+        handState.detected = true;
+        handState.landmarks = mapped;
+        handState.rawX = indexTip.x;
+        handState.rawY = indexTip.y;
+        handState.pinchDistance = pinchDist;
+        handState.isPinching = isNowPinching;
+      } else {
+        handState.detected = false;
+        handState.landmarks = null;
+        handState.isPinching = false;
+      }
+    }
+
+    /*************************************************************************
+     * 6. LAYOUT & RESPONSIVE CANVAS GEOMETRY (Smartphone + Desktop Optimized)
+     *************************************************************************/
+    function resizeCanvas() {
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      canvas.width = window.innerWidth;
+      canvas.height = Math.round(vh);
+      recalculateLayout();
+    }
+
+    function recalculateLayout() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const isPhone = w < 640;
+
+      // Measure top HUD height dynamically so cards NEVER overlap the larger clinical scenario
+      let topSafeY = h * 0.34;
+      if (game.state === "PLAYING" && !topHud.classList.contains("hidden")) {
+        const rect = topHud.getBoundingClientRect();
+        topSafeY = Math.max(rect.bottom + (isPhone ? 10 : 14), h * 0.26);
+      }
+
+      // 1. Drop Zone Geometry (Compact Bottom Center — ergonomic & leaves more space for cards)
+      const dropW = isPhone ? Math.min(290, w - 52) : Math.min(350, Math.max(230, w * 0.34));
+      const dropH = isPhone ? Math.min(70, Math.max(56, h * 0.092)) : Math.min(82, Math.max(66, h * 0.105));
+      game.dropZone.w = dropW;
+      game.dropZone.h = dropH;
+      game.dropZone.x = (w - dropW) / 2;
+      game.dropZone.y = h - dropH - (isPhone ? 12 : Math.max(16, h * 0.028));
+
+      // 2. Floating 2.5D Answer Cards Geometry (Compact Answer Blocks for Mobile & Desktop)
+      if (game.cards.length > 0) {
+        const playAreaTop = topSafeY;
+        const playAreaBottom = game.dropZone.y - (isPhone ? 10 : 16);
+        const playAreaH = Math.max(140, playAreaBottom - playAreaTop);
+
+        const isDesktopWide = w >= 840 && playAreaH >= 125;
+
+        if (isDesktopWide) {
+          // 4 compact cards arranged across in a gentle ergonomic arc
+          const gap = Math.min(20, w * 0.02);
+          const maxCardW = Math.min(168, (w - 88 - gap * 3) / 4);
+          const cardH = Math.min(122, Math.max(92, playAreaH * 0.48));
+          const totalW = maxCardW * 4 + gap * 3;
+          const startX = (w - totalW) / 2;
+          const centerY = playAreaTop + (playAreaH - cardH) / 2;
+
+          game.cards.forEach((card, i) => {
+            const arcOffset = (i === 1 || i === 2) ? -8 : 6;
+            card.homeX = startX + i * (maxCardW + gap);
+            card.homeY = Math.max(playAreaTop + 6, centerY + arcOffset);
+            card.w = maxCardW;
+            card.h = cardH;
+            if (!card.isDragged) {
+              card.x = card.homeX;
+              card.y = card.homeY;
+            }
+          });
+        } else {
+          // Compact 2x2 grid specifically tuned for smartphones & tablets
+          const gapX = isPhone ? 12 : 16;
+          const gapY = isPhone ? 10 : 14;
+          const sidePad = isPhone ? 40 : 80;
+          const cardW = Math.min(164, (w - sidePad - gapX) / 2);
+          const cardH = Math.min(100, Math.max(72, (playAreaH - gapY - 12) * 0.42));
+          const totalW = cardW * 2 + gapX;
+          const totalH = cardH * 2 + gapY;
+          const startX = (w - totalW) / 2;
+          const startY = playAreaTop + Math.max(2, (playAreaH - totalH) / 2);
+
+          game.cards.forEach((card, i) => {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            card.homeX = startX + col * (cardW + gapX);
+            card.homeY = startY + row * (cardH + gapY);
+            card.w = cardW;
+            card.h = cardH;
+            if (!card.isDragged) {
+              card.x = card.homeX;
+              card.y = card.homeY;
+            }
+          });
+        }
+      }
+
+      // 3. Floating Canvas Action Button ("เริ่มเกม!" / "ข้อต่อไป")
+      const btnW = Math.min(290, Math.max(210, w * 0.56));
+      const btnH = isPhone ? 66 : 74;
+      game.canvasButton.w = btnW;
+      game.canvasButton.h = btnH;
+      game.canvasButton.x = (w - btnW) / 2;
+
+      if (game.state === "INSTRUCTIONS") {
+        const instRect = instructionOverlay.getBoundingClientRect();
+        const belowInst = Math.max(instRect.bottom + 18, h * 0.64);
+        game.canvasButton.y = Math.min(h - btnH - 28, belowInst + (h - belowInst - btnH) * 0.35);
+      } else if (game.state === "EXPLANATION") {
+        game.canvasButton.y = h - btnH - (isPhone ? 20 : Math.max(28, h * 0.05));
+      }
+    }
+
+    /*************************************************************************
+     * 7. GAME FLOW CONTROLLERS
+     *************************************************************************/
+    function enterInstructionScreen(useCamera) {
+      SoundFX.init();
+      SoundFX.playClick();
+
+      startScreen.classList.add("hidden");
+      instructionOverlay.classList.remove("hidden");
+      topHud.classList.add("hidden");
+      explanationOverlay.classList.add("hidden");
+      allClearOverlay.classList.add("hidden");
+
+      game.state = "INSTRUCTIONS";
+      game.cards = [];
+      game.canvasButton.visible = true;
+      game.canvasButton.label = "เริ่มเกม!";
+      game.canvasButton.color = "#10b981";
+      game.canvasButton.darkColor = "#047857";
+      game.canvasButton.cooldownUntil = performance.now() + 450;
+      game.canvasButton.action = () => startActualGame();
+
+      if (useCamera) {
+        initWebcamAndMediaPipe();
+      } else {
+        enableMouseFallbackMode();
+      }
+
+      requestAnimationFrame(recalculateLayout);
+    }
+
+    function startActualGame(startLevelOverride = null) {
+      SoundFX.playClick();
+      instructionOverlay.classList.add("hidden");
+      allClearOverlay.classList.add("hidden");
+      explanationOverlay.classList.add("hidden");
+      closeLevelPicker();
+      topHud.classList.remove("hidden");
+
+      const lvlIdx = startLevelOverride !== null ? startLevelOverride : game.selectedStartLevel;
+      game.startCaseIndex = lvlIdx * 5;
+      game.caseIndex = game.startCaseIndex;
+      game.questionResults = {};
+      game.streak = 0;
+      game.maxStreak = 0;
+      game.bonusScore = 0;
+      game.streakBonusCount = 0;
+      recomputeScores();
+      game.canvasButton.visible = false;
+
+      loadCurrentCase(true);
+    }
+
+    /** Recomputes total score (1 point/question + 10 bonus per 5-streak) & per-level breakdowns */
+    function recomputeScores() {
+      const stats = {
+        L1: { name: "L1: ID", correct: 0, total: 5 },
+        L2: { name: "L2: Func", correct: 0, total: 5 },
+        L3: { name: "L3: Clin", correct: 0, total: 5 },
+        L4: { name: "L4: Reas", correct: 0, total: 5 }
+      };
+      let totalCorrect = 0;
+      let totalAnswered = 0;
+
+      ALL_CASES.forEach((c) => {
+        if (Object.prototype.hasOwnProperty.call(game.questionResults, c.id)) {
+          totalAnswered += 1;
+          if (game.questionResults[c.id]) {
+            totalCorrect += 1;
+            stats[c.levelKey].correct += 1;
+          }
+        }
+      });
+
+      game.correctCount = totalCorrect;
+      game.answeredCount = totalAnswered;
+      game.score = totalCorrect + game.bonusScore; // Base 1 pt/question + continuous +10 streak bonuses
+      game.levelStats = stats;
+    }
+
+    /** Updates Score & Streak Counter badges on top HUD */
+    function updateScoreAndStreakHud() {
+      if (game.bonusScore > 0) {
+        hudScore.textContent = `⭐ ${game.score} (โบนัส +${game.bonusScore})`;
+      } else {
+        hudScore.textContent = `⭐ ${game.score} คะแนน`;
+      }
+
+      const modStep = game.streak > 0 && game.streak % 5 === 0 ? 5 : (game.streak % 5);
+      const justHitBonus = game.streak > 0 && game.streak % 5 === 0;
+      hudStreak.textContent = justHitBonus
+        ? `🔥 ${game.streak} ข้อติด! (+10)`
+        : `🔥 ${game.streak} (${modStep}/5)`;
+
+      if (justHitBonus) {
+        hudStreak.className = "glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-extrabold text-yellow-200 bg-orange-500/35 border-yellow-300/80 shadow-lg";
+      } else if (game.streak >= 3) {
+        hudStreak.className = "glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold text-orange-200 border-orange-400/70";
+      } else {
+        hudStreak.className = "glass-pill px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-orange-300/90 border-orange-400/40";
+      }
+    }
+
+    /** Opens the In-Game Level Picker Modal so players can switch Level 1-4 anytime */
+    function openLevelPicker() {
+      SoundFX.init();
+      SoundFX.playClick();
+      game.levelPickerOpen = true;
+      game.draggedCard = null;
+      pointer.mouseDown = false;
+
+      const currentCase = ALL_CASES[game.caseIndex];
+      const currentLvlNum = currentCase ? currentCase.levelNumber : 1;
+
+      const colorStyles = [
+        "border-emerald-400/50 bg-emerald-500/15 text-emerald-300",
+        "border-sky-400/50 bg-sky-500/15 text-sky-300",
+        "border-amber-400/50 bg-amber-500/15 text-amber-300",
+        "border-rose-400/50 bg-rose-500/15 text-rose-300"
+      ];
+
+      levelPickerList.innerHTML = LEVEL_DATA.map((lvl, idx) => {
+        const st = game.levelStats[lvl.levelKey];
+        const isCurrent = lvl.levelNumber === currentLvlNum && game.state !== "ALL_CLEAR";
+        return `
+          <button type="button" data-jump-level="${idx}" class="w-full rounded-2xl border p-3 text-left transition hover:brightness-110 cursor-pointer flex items-center justify-between gap-3 ${colorStyles[idx]} ${isCurrent ? "ring-2 ring-white/80" : ""}">
+            <div>
+              <div class="text-xs font-extrabold tracking-wider">
+                LEVEL ${lvl.levelNumber}: ${lvl.levelName} ${isCurrent ? "• (กำลังเล่น)" : ""}
+              </div>
+              <div class="text-xs text-slate-200 mt-0.5">${lvl.coreQuestion} — ${lvl.description}</div>
+            </div>
+            <div class="shrink-0 text-right">
+              <div class="text-sm font-extrabold text-white">${st.correct} / ${st.total}</div>
+              <div class="text-[11px] text-slate-300">คะแนน</div>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      levelPickerList.querySelectorAll("[data-jump-level]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetLvlIdx = parseInt(btn.getAttribute("data-jump-level"), 10) || 0;
+          jumpToLevel(targetLvlIdx);
+        });
+      });
+
+      document.getElementById("pickerTotalScore").textContent =
+        `คะแนนรวม: ${game.score} (ปกติ ${game.correctCount}/${ALL_CASES.length} + โบนัส ${game.bonusScore})`;
+      levelPickerModal.classList.remove("hidden");
+    }
+
+    function closeLevelPicker() {
+      game.levelPickerOpen = false;
+      levelPickerModal.classList.add("hidden");
+    }
+
+    /** Jumps directly to the chosen Level (0..3) while keeping accumulated score out of 20 */
+    function jumpToLevel(lvlIdx) {
+      SoundFX.playClick();
+      closeLevelPicker();
+      allClearOverlay.classList.add("hidden");
+      explanationOverlay.classList.add("hidden");
+      game.selectedStartLevel = lvlIdx;
+      game.caseIndex = lvlIdx * 5;
+      loadCurrentCase(true);
+    }
+
+    function loadCurrentCase(showLevelIntro = false) {
+      const current = ALL_CASES[game.caseIndex];
+      if (!current) {
+        showAllClearScreen();
+        return;
+      }
+
+      game.state = "PLAYING";
+      game.draggedCard = null;
+      game.canvasButton.visible = false;
+      explanationOverlay.classList.add("hidden");
+      topHud.classList.remove("hidden");
+
+      // Update HUD text & Question Mode badge
+      const modeInfo = QUESTION_MODES[current.mode] || QUESTION_MODES[1];
+      hudLevelBadge.textContent = `LEVEL ${current.levelNumber}: ${current.shortName} ▾`;
+      hudLevelBadge.className = `glass-pill hover:bg-sky-500/25 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${current.badgeClass}`;
+      hudProgress.textContent = `ข้อ ${current.idxInLevel}/${current.totalInLevel} (รวม ${game.caseIndex + 1}/${ALL_CASES.length})`;
+      updateScoreAndStreakHud();
+
+      hudModeBadge.textContent = modeInfo.label;
+      hudModeBadge.className = `inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border ${modeInfo.badgeClass}`;
+      hudLevelSubtitle.textContent = current.coreQuestion;
+      hudTopic.textContent = `• Case ${current.id}: ${current.topic}`;
+      hudCaseText.textContent = current.case;
+      hudQuestionText.textContent = current.question;
+
+      // Reset question box scroll to top for each new case on smartphones
+      const qBox = document.getElementById("questionBox");
+      if (qBox) qBox.scrollTop = 0;
+
+      // Show level announcement banner when entering a new Level
+      if (showLevelIntro || current.idxInLevel === 1) {
+        game.levelBanner = {
+          text: `LEVEL ${current.levelNumber}: ${current.levelName}`,
+          sub: `${current.coreQuestion} — ${LEVEL_DATA[current.levelNumber - 1].description}`,
+          alpha: 1,
+          timer: 145
+        };
+      }
+
+      // Build 4 interactive 2.5D floating cards
+      const accentColors = [
+        { main: "#38bdf8", edge: "#0284c7" }, // A
+        { main: "#a78bfa", edge: "#6d28d9" }, // B
+        { main: "#fbbf24", edge: "#b45309" }, // C
+        { main: "#fb7185", edge: "#be123c" }  // D
+      ];
+
+      game.cards = current.options.map((opt, idx) => ({
+        index: idx,
+        key: opt.key,
+        emoji: opt.emoji,
+        label: opt.label,
+        sub: opt.sub,
+        accent: accentColors[idx],
+        x: 0,
+        y: 0,
+        homeX: 0,
+        homeY: 0,
+        w: 180,
+        h: 145,
+        isDragged: false,
+        hovered: false,
+        bobPhase: idx * 1.35,
+        scale: 1
+      }));
+
+      // Recalculate layout after DOM updates topHud height
+      requestAnimationFrame(() => recalculateLayout());
+    }
+
+    function evaluateDroppedCard(card) {
+      const current = ALL_CASES[game.caseIndex];
+      const isCorrect = card.index === current.correctAnswer;
+      const correctOpt = current.options[current.correctAnswer];
+      const wasAlreadyCorrect = game.questionResults[current.id] === true;
+
+      const dzCenterX = game.dropZone.x + game.dropZone.w / 2;
+      const dzCenterY = game.dropZone.y + game.dropZone.h / 2;
+
+      // Record result for this question (1 point/question) & update 5-in-a-row Streak Bonus (+10 continuously)
+      game.questionResults[current.id] = isCorrect;
+      let earnedStreakBonus = false;
+
+      if (isCorrect) {
+        if (!wasAlreadyCorrect) {
+          game.streak += 1;
+          if (game.streak > game.maxStreak) game.maxStreak = game.streak;
+          if (game.streak > 0 && game.streak % 5 === 0) {
+            game.bonusScore += 10;
+            game.streakBonusCount += 1;
+            earnedStreakBonus = true;
+          }
+        }
+      } else {
+        game.streak = 0;
+      }
+
+      recomputeScores();
+      updateScoreAndStreakHud();
+
+      if (isCorrect) {
+        if (earnedStreakBonus) {
+          SoundFX.playStreakBonus();
+          spawnParticles(dzCenterX, dzCenterY, "#fbbf24", 48);
+          spawnParticles(dzCenterX, dzCenterY, "#34d399", 28);
+          showToast(`🔥 คอมโบ ${game.streak} ข้อติดกัน! รับโบนัสพิเศษ +10 คะแนน!`, 4000);
+        } else {
+          SoundFX.playCorrect();
+          spawnParticles(dzCenterX, dzCenterY, "#34d399", 36);
+        }
+      } else {
+        SoundFX.playWrong();
+        spawnParticles(dzCenterX, dzCenterY, "#f87171", 24);
+      }
+
+      // Populate Explanation Modal
+      const expStatusBadge = document.getElementById("expStatusBadge");
+      if (isCorrect) {
+        if (earnedStreakBonus) {
+          expStatusBadge.textContent = `🔥 ถูกติดกัน ${game.streak} ข้อ! (+1 และโบนัสพิเศษ +10 คะแนน!)`;
+          expStatusBadge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-gradient-to-r from-amber-500/35 to-orange-500/35 border border-yellow-300/80 text-yellow-200 shadow-lg";
+        } else if (wasAlreadyCorrect) {
+          expStatusBadge.textContent = `✔️ ถูกต้อง! (ข้อนี้ได้คะแนนแล้ว • คอมโบ ${game.streak} ข้อ)`;
+          expStatusBadge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm sm:text-base font-bold bg-emerald-500/25 border border-emerald-400/60 text-emerald-200";
+        } else {
+          const remain = 5 - (game.streak % 5);
+          expStatusBadge.textContent = `✔️ ถูกต้อง! (+1 คะแนน • 🔥 ${game.streak} ข้อติด อีก ${remain} ข้อรับ +10)`;
+          expStatusBadge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm sm:text-base font-bold bg-emerald-500/25 border border-emerald-400/60 text-emerald-200";
+        }
+      } else {
+        expStatusBadge.textContent = `✖️ ยังไม่ถูก (+0 คะแนน • รีเซ็ตคอมโบ • คุณเลือก ${card.key}. ${card.label})`;
+        expStatusBadge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm sm:text-base font-bold bg-rose-500/25 border border-rose-400/60 text-rose-200";
+      }
+
+      document.getElementById("expAnatomyFocus").textContent = `🎯 ${current.anatomyFocus}`;
+      document.getElementById("expCorrectAnswerRow").textContent =
+        `คำตอบที่ถูกต้อง: ${correctOpt.key}. ${correctOpt.emoji} ${correctOpt.label} (${correctOpt.sub})`;
+      document.getElementById("expDetailText").textContent = current.explanation;
+
+      // Transition to EXPLANATION state with pinchable/clickable Canvas Next Button
+      game.state = "EXPLANATION";
+      game.cards = [];
+      game.draggedCard = null;
+      explanationOverlay.classList.remove("hidden");
+
+      const isLastQuestion = game.caseIndex >= ALL_CASES.length - 1;
+      const nextIsNewLevel = !isLastQuestion && ALL_CASES[game.caseIndex + 1].levelNumber !== current.levelNumber;
+
+      game.canvasButton.visible = true;
+      game.canvasButton.label = isLastQuestion
+        ? "ดูผลสรุป 🏆"
+        : (nextIsNewLevel ? `ไป LEVEL ${current.levelNumber + 1} 🚀` : "ข้อต่อไป ➡️");
+      game.canvasButton.color = "#10b981";
+      game.canvasButton.darkColor = "#047857";
+      game.canvasButton.cooldownUntil = performance.now() + 500;
+      game.canvasButton.action = () => {
+        SoundFX.playClick();
+        game.caseIndex += 1;
+        if (game.caseIndex < ALL_CASES.length) {
+          loadCurrentCase(false);
+        } else {
+          showAllClearScreen();
+        }
+      };
+
+      requestAnimationFrame(recalculateLayout);
+    }
+
+    function showAllClearScreen() {
+      closeLevelPicker();
+      game.state = "ALL_CLEAR";
+      game.cards = [];
+      game.canvasButton.visible = false;
+      topHud.classList.add("hidden");
+      explanationOverlay.classList.add("hidden");
+      noHandWarning.classList.add("hidden");
+      allClearOverlay.classList.remove("hidden");
+
+      const totalQuestions = ALL_CASES.length; // 20 questions total
+      const totalPlayed = Math.max(1, game.answeredCount);
+      const accuracy = Math.round((game.correctCount / totalPlayed) * 100);
+      document.getElementById("allClearSubtitle").textContent =
+        `ตอบถูก ${game.correctCount} / ${totalQuestions} ข้อ • รับโบนัสคอมโบ ${game.streakBonusCount} ครั้ง (+${game.bonusScore} คะแนน)`;
+      document.getElementById("finalScoreText").textContent = `${game.score}`;
+      document.getElementById("finalBaseScoreText").textContent = `ปกติ ${game.correctCount} / ${totalQuestions}`;
+      document.getElementById("finalBonusText").textContent = `+${game.bonusScore}`;
+      document.getElementById("finalMaxStreakText").textContent = `ติดกันสูงสุด ${game.maxStreak} ข้อ`;
+      document.getElementById("finalAccuracyText").textContent = `${accuracy}%`;
+      document.getElementById("finalAnsweredText").textContent = `ทำไป ${game.answeredCount} ข้อ`;
+
+      // 4-Level Breakdown
+      const breakdownEl = document.getElementById("finalBreakdown");
+      breakdownEl.innerHTML = [
+        { key: "L1", title: "L1: Identification", color: "text-emerald-300 border-emerald-400/40 bg-emerald-500/15" },
+        { key: "L2", title: "L2: Function", color: "text-sky-300 border-sky-400/40 bg-sky-500/15" },
+        { key: "L3", title: "L3: Clinical App", color: "text-amber-300 border-amber-400/40 bg-amber-500/15" },
+        { key: "L4", title: "L4: Reasoning", color: "text-rose-300 border-rose-400/40 bg-rose-500/15" }
+      ].map((lvl) => {
+        const st = game.levelStats[lvl.key];
+        return `
+          <div class="rounded-xl border p-2.5 ${lvl.color}">
+            <div class="font-bold text-[11px] sm:text-xs">${lvl.title}</div>
+            <div class="text-white text-sm sm:text-base font-extrabold mt-0.5">${st.correct} / ${st.total}</div>
+          </div>
+        `;
+      }).join("");
+
+      // Medical rank
+      let rank = "🩺 Clinical Apprentice — ทบทวนอีกนิดจะแม่นยำขึ้นมาก!";
+      if (accuracy >= 90) rank = "🧠 Chief Neuroanatomist — ความแม่นยำระดับยอดเยี่ยม!";
+      else if (accuracy >= 70) rank = "⚡ Senior Clinical Detective — เชื่อมโยงคลินิกได้ดีมาก!";
+      else if (accuracy >= 50) rank = "📚 Preclinical Explorer — พื้นฐานดี ลุยทบทวนต่อได้!";
+      document.getElementById("finalRankBadge").textContent = rank;
+
+      SoundFX.playAllClear();
+      spawnConfettiBurst();
+    }
+
+    /*************************************************************************
+     * 8. INTERACTION ENGINE (Merges AR Hand Pinch & Mouse/Touch Fallback)
+     *************************************************************************/
+    function updatePointerAndInteractions(now) {
+      // Pause canvas interaction while the In-Game Level Picker modal is open
+      if (game.levelPickerOpen) {
+        pointer.wasDown = false;
+        return;
+      }
+
+      const usingHand = handState.cameraEnabled && handState.detected;
+
+      // Show "กำลังหามือของคุณ..." if camera is on, no hand is seen, and we are in an AR screen
+      const isARPlayableState = (game.state === "INSTRUCTIONS" || game.state === "PLAYING" || game.state === "EXPLANATION");
+      if (handState.cameraEnabled && !handState.detected && isARPlayableState) {
+        noHandWarning.classList.remove("hidden");
+      } else {
+        noHandWarning.classList.add("hidden");
+      }
+
+      if (usingHand) {
+        pointer.active = true;
+        // Exponential smoothing removes minor webcam jitter while staying responsive
+        const smooth = 0.42;
+        pointer.x += (handState.rawX - pointer.x) * smooth;
+        pointer.y += (handState.rawY - pointer.y) * smooth;
+        pointer.isDown = handState.isPinching;
+      } else {
+        // Seamless Mouse / Touch Fallback works immediately anytime
+        pointer.active = (now - pointer.lastMouseMoveTime < 15000) || pointer.mouseDown || !handState.cameraEnabled;
+        pointer.x = pointer.mouseX;
+        pointer.y = pointer.mouseY;
+        pointer.isDown = pointer.mouseDown;
+      }
+
+      const justPressed = pointer.isDown && !pointer.wasDown;
+      const justReleased = !pointer.isDown && pointer.wasDown;
+
+      let hoveringTarget = false;
+
+      // A) Handle Canvas Button ("เริ่มเกม!" or "ข้อต่อไป")
+      if (game.canvasButton.visible) {
+        const btn = game.canvasButton;
+        btn.hovered = pointInRect(pointer.x, pointer.y, btn);
+        if (btn.hovered) hoveringTarget = true;
+
+        if (justPressed) {
+          if (btn.hovered && now >= btn.cooldownUntil) {
+            pointer.grabFlashUntil = now + 260;
+            spawnParticles(pointer.x, pointer.y, "#34d399", 20);
+            if (typeof btn.action === "function") btn.action();
+          } else if (!btn.hovered) {
+            pointer.missFlashUntil = now + 260;
+            SoundFX.playMiss();
+          }
+        }
+      }
+
+      // B) Handle Dragging & Dropping 2.5D Cards during PLAYING state
+      if (game.state === "PLAYING") {
+        // Reset hover flags
+        game.cards.forEach((c) => (c.hovered = false));
+
+        if (!game.draggedCard) {
+          // Check top-most card under pointer
+          let targetCard = null;
+          for (let i = game.cards.length - 1; i >= 0; i--) {
+            if (pointInRect(pointer.x, pointer.y, game.cards[i])) {
+              targetCard = game.cards[i];
+              break;
+            }
+          }
+
+          if (targetCard) {
+            targetCard.hovered = true;
+            hoveringTarget = true;
+          }
+
+          if (justPressed) {
+            if (targetCard) {
+              // Grab succeeded!
+              game.draggedCard = targetCard;
+              targetCard.isDragged = true;
+              // Move grabbed card to top draw order
+              const idx = game.cards.indexOf(targetCard);
+              if (idx > -1) {
+                game.cards.splice(idx, 1);
+                game.cards.push(targetCard);
+              }
+              pointer.grabFlashUntil = now + 220;
+              SoundFX.playGrab();
+            } else {
+              // Pinch missed all targets -> Red cursor feedback
+              pointer.missFlashUntil = now + 300;
+              SoundFX.playMiss();
+            }
+          }
+        } else {
+          // Currently dragging a card
+          const card = game.draggedCard;
+          card.x += (pointer.x - card.w / 2 - card.x) * 0.45;
+          card.y += (pointer.y - card.h / 2 - card.y) * 0.45;
+
+          const cardCenterX = card.x + card.w / 2;
+          const cardCenterY = card.y + card.h / 2;
+          game.dropZone.isHovering = pointInRect(cardCenterX, cardCenterY, game.dropZone);
+
+          if (justReleased || !pointer.isDown) {
+            card.isDragged = false;
+            const droppedInside = game.dropZone.isHovering;
+            game.dropZone.isHovering = false;
+            game.draggedCard = null;
+
+            if (droppedInside) {
+              evaluateDroppedCard(card);
+            }
+          }
+        }
+
+        // Smoothly return non-dragged cards to home positions
+        game.cards.forEach((card) => {
+          if (!card.isDragged) {
+            card.x += (card.homeX - card.x) * 0.16;
+            card.y += (card.homeY - card.y) * 0.16;
+          }
+          const targetScale = card.isDragged ? 1.09 : (card.hovered ? 1.05 : 1.0);
+          card.scale += (targetScale - card.scale) * 0.18;
+        });
+      }
+
+      // C) Determine Exact Cursor Visual Status
+      //    - Grabbed / Clicked success -> GRAB (Green + ✔️)
+      //    - Pinching nothing / missed -> MISS (Red)
+      //    - Hovering over target      -> HOVER (Yellow Dashed)
+      //    - Default                   -> NORMAL (Blue)
+      if (game.draggedCard || now < pointer.grabFlashUntil) {
+        pointer.status = "GRAB";
+      } else if ((pointer.isDown && !hoveringTarget) || now < pointer.missFlashUntil) {
+        pointer.status = "MISS";
+      } else if (hoveringTarget) {
+        pointer.status = "HOVER";
+      } else {
+        pointer.status = "NORMAL";
+      }
+
+      pointer.wasDown = pointer.isDown;
+    }
+
+    /*************************************************************************
+     * 9. CANVAS DRAWING HELPERS (Hand Skeleton, 2.5D Cards, Drop Zone, Cursor)
+     *************************************************************************/
+    function drawRoundedRect(x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function drawWrappedText(text, cx, cy, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      let line = "";
+      const lines = [];
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? line + " " + words[i] : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+          lines.push(line);
+          line = words[i];
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) lines.push(line);
+
+      const startY = cy - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((l, idx) => {
+        ctx.fillText(l, cx, startY + idx * lineHeight);
+      });
+    }
+
+    /** Draw full 21-point Hand Tracking Skeleton & Pinch Gauge Line */
+    function drawHandSkeleton() {
+      if (!handState.cameraEnabled || !handState.detected || !handState.landmarks) return;
+      const pts = handState.landmarks;
+
+      ctx.save();
+      // Draw hand skeleton bones
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = handState.isPinching ? "rgba(52, 211, 153, 0.85)" : "rgba(56, 189, 248, 0.72)";
+      ctx.shadowColor = handState.isPinching ? "#10b981" : "#38bdf8";
+      ctx.shadowBlur = 10;
+
+      HAND_CONNECTIONS.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[a].x, pts[a].y);
+        ctx.lineTo(pts[b].x, pts[b].y);
+        ctx.stroke();
+      });
+
+      // Draw pinch indicator bridge between Thumb Tip (4) & Index Tip (8)
+      ctx.beginPath();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = handState.isPinching ? "#22c55e" : "#facc15";
+      ctx.lineWidth = 2.5;
+      ctx.moveTo(pts[4].x, pts[4].y);
+      ctx.lineTo(pts[8].x, pts[8].y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw all 21 joints
+      pts.forEach((p, idx) => {
+        const isTip = (idx === 4 || idx === 8);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, isTip ? 6.5 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = isTip ? (handState.isPinching ? "#4ade80" : "#facc15") : "#e0f2fe";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#0f172a";
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    /** Draw Drop Zone at bottom center */
+    function drawDropZone(now) {
+      const dz = game.dropZone;
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.005);
+
+      ctx.save();
+      // Outer glow
+      if (dz.isHovering) {
+        ctx.shadowColor = "#34d399";
+        ctx.shadowBlur = 28;
+      } else {
+        ctx.shadowColor = "rgba(56, 189, 248, 0.35)";
+        ctx.shadowBlur = 14;
+      }
+
+      // Glass fill
+      drawRoundedRect(dz.x, dz.y, dz.w, dz.h, 24);
+      const grad = ctx.createLinearGradient(dz.x, dz.y, dz.x, dz.y + dz.h);
+      if (dz.isHovering) {
+        grad.addColorStop(0, "rgba(16, 185, 129, 0.42)");
+        grad.addColorStop(1, "rgba(6, 78, 59, 0.65)");
+      } else {
+        grad.addColorStop(0, "rgba(15, 23, 42, 0.72)");
+        grad.addColorStop(1, "rgba(30, 41, 59, 0.78)");
+      }
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Animated dashed border
+      ctx.lineWidth = dz.isHovering ? 3.5 : 2.5;
+      ctx.strokeStyle = dz.isHovering ? "#4ade80" : `rgba(56, 189, 248, ${0.55 + pulse * 0.35})`;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -(now * 0.03);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
+
+      // Drop zone label (sized cleanly for the compact Drop Zone)
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = dz.isHovering ? "#ecfdf5" : "#bae6fd";
+      ctx.font = `700 ${Math.min(15.5, Math.max(12, dz.w * 0.052))}px Prompt, Inter, sans-serif`;
+      const labelText = dz.isHovering ? "✨ กางนิ้วเพื่อปล่อยคำตอบ! ✨" : "📥 วางการ์ดคำตอบในช่องนี้";
+      ctx.fillText(labelText, dz.x + dz.w / 2, dz.y + dz.h * 0.42);
+
+      ctx.fillStyle = dz.isHovering ? "#a7f3d0" : "#94a3b8";
+      ctx.font = `500 ${Math.min(11.5, Math.max(9.5, dz.w * 0.038))}px Inter, Prompt, sans-serif`;
+      ctx.fillText("Drop Zone • Clinical Answer Slot", dz.x + dz.w / 2, dz.y + dz.h * 0.72);
+      ctx.restore();
+    }
+
+    /** Draw a Compact 2.5D Styled Floating Answer Card with Emoji + English Medical Terminology */
+    function draw25DCard(card, now) {
+      const bobY = card.isDragged ? 0 : Math.sin(now * 0.0026 + card.bobPhase) * 4;
+      const cx = card.x + card.w / 2;
+      const cy = card.y + card.h / 2 + bobY;
+      const depth = card.isDragged ? 9 : 5;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(card.scale, card.scale);
+
+      const x = -card.w / 2;
+      const y = -card.h / 2;
+      const w = card.w;
+      const h = card.h;
+      const radius = 16;
+
+      // 1. Soft floor shadow (lifts further away when grabbed)
+      ctx.save();
+      ctx.fillStyle = card.isDragged ? "rgba(0, 0, 0, 0.48)" : "rgba(0, 0, 0, 0.34)";
+      ctx.filter = "blur(8px)";
+      drawRoundedRect(x + 4, y + depth + (card.isDragged ? 12 : 5), w, h, radius);
+      ctx.fill();
+      ctx.restore();
+
+      // 2. 2.5D Extruded thickness edge
+      drawRoundedRect(x, y + depth, w, h, radius);
+      ctx.fillStyle = card.isDragged ? "#047857" : card.accent.edge;
+      ctx.fill();
+
+      // 3. Front Glassmorphism Card Face
+      drawRoundedRect(x, y, w, h, radius);
+      const faceGrad = ctx.createLinearGradient(x, y, x, y + h);
+      if (card.isDragged) {
+        faceGrad.addColorStop(0, "rgba(16, 185, 129, 0.88)");
+        faceGrad.addColorStop(1, "rgba(6, 78, 59, 0.94)");
+      } else if (card.hovered) {
+        faceGrad.addColorStop(0, "rgba(30, 58, 138, 0.92)");
+        faceGrad.addColorStop(1, "rgba(15, 23, 42, 0.94)");
+      } else {
+        faceGrad.addColorStop(0, "rgba(30, 41, 59, 0.88)");
+        faceGrad.addColorStop(1, "rgba(15, 23, 42, 0.92)");
+      }
+      ctx.fillStyle = faceGrad;
+      ctx.fill();
+
+      // Crisp luminous border
+      ctx.lineWidth = card.isDragged ? 3 : (card.hovered ? 2.5 : 1.5);
+      ctx.strokeStyle = card.isDragged ? "#6ee7b7" : (card.hovered ? "#facc15" : "rgba(148, 163, 184, 0.45)");
+      ctx.stroke();
+
+      // Top glossy specular highlight (gives 2.5D sheen)
+      ctx.save();
+      drawRoundedRect(x + 2, y + 2, w - 4, h * 0.42, radius - 2);
+      const gloss = ctx.createLinearGradient(x, y, x, y + h * 0.42);
+      gloss.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+      gloss.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+      ctx.fillStyle = gloss;
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Option Key Pill (A, B, C, D) in top-left
+      const badgeSize = Math.min(22, Math.max(18, h * 0.22));
+      drawRoundedRect(x + 7, y + 7, badgeSize, badgeSize, 6);
+      ctx.fillStyle = card.isDragged ? "#ecfdf5" : card.accent.main;
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = `800 ${Math.round(badgeSize * 0.56)}px Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(card.key, x + 7 + badgeSize / 2, y + 7 + badgeSize / 2 + 0.5);
+
+      // 5. Center Emoji (proportionally sized for compact answer card)
+      const emojiSize = Math.min(32, Math.max(20, h * 0.29));
+      ctx.font = `${emojiSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(card.emoji, 0, -h * 0.16);
+
+      // 6. Crisp English Medical Terminology below Emoji
+      const titleFont = Math.min(13.5, Math.max(10.8, w * 0.082));
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `700 ${titleFont}px Inter, Prompt, sans-serif`;
+      drawWrappedText(card.label, 0, h * 0.16, w - 12, titleFont * 1.15);
+
+      // Subtitle (anatomical root / cue)
+      if (card.sub) {
+        const subFont = Math.min(10.8, Math.max(9.2, w * 0.065));
+        ctx.fillStyle = card.isDragged ? "#d1fae5" : "#93c5fd";
+        ctx.font = `500 ${subFont}px Inter, Prompt, sans-serif`;
+        ctx.fillText(card.sub, 0, h * 0.37);
+      }
+
+      ctx.restore();
+    }
+
+    /** Draw Green Floating 2.5D Canvas Button ("เริ่มเกม!" / "ข้อต่อไป") */
+    function drawCanvasButton(now) {
+      if (!game.canvasButton.visible) return;
+      const btn = game.canvasButton;
+      const bobY = Math.sin(now * 0.004) * 4;
+      const scale = btn.hovered ? 1.06 : 1.0;
+
+      ctx.save();
+      ctx.translate(btn.x + btn.w / 2, btn.y + btn.h / 2 + bobY);
+      ctx.scale(scale, scale);
+
+      const x = -btn.w / 2;
+      const y = -btn.h / 2;
+      const depth = 8;
+
+      // Glow
+      ctx.shadowColor = btn.hovered ? "#facc15" : "rgba(16, 185, 129, 0.7)";
+      ctx.shadowBlur = btn.hovered ? 30 : 20;
+
+      // 2.5D Bottom Depth
+      drawRoundedRect(x, y + depth, btn.w, btn.h, 22);
+      ctx.fillStyle = btn.darkColor;
+      ctx.fill();
+
+      // Main Green Surface
+      drawRoundedRect(x, y, btn.w, btn.h, 22);
+      const grad = ctx.createLinearGradient(x, y, x, y + btn.h);
+      grad.addColorStop(0, "#34d399");
+      grad.addColorStop(1, btn.color);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Border
+      ctx.lineWidth = btn.hovered ? 3.5 : 2;
+      ctx.strokeStyle = btn.hovered ? "#fef08a" : "#a7f3d0";
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Label
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 22px Prompt, Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btn.label, 0, -2);
+
+      // Small hint
+      ctx.fillStyle = "rgba(236, 253, 245, 0.9)";
+      ctx.font = `500 11px Prompt, sans-serif`;
+      ctx.fillText("(จีบนิ้ว หรือ คลิก)", 0, 21);
+
+      ctx.restore();
+    }
+
+    /** Draw Floating Level Banner when starting a new difficulty tier */
+    function drawLevelBanner() {
+      if (game.levelBanner.timer <= 0) return;
+      game.levelBanner.timer -= 1;
+      const alpha = Math.min(1, game.levelBanner.timer / 28);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const bw = Math.min(440, canvas.width * 0.85);
+      const bh = 86;
+      const bx = (canvas.width - bw) / 2;
+      const by = canvas.height * 0.44 - bh / 2;
+
+      drawRoundedRect(bx, by, bw, bh, 22);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 24px Prompt, Inter, sans-serif";
+      ctx.fillText(game.levelBanner.text, canvas.width / 2, by + 32);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "400 13px Prompt, sans-serif";
+      ctx.fillText(game.levelBanner.sub, canvas.width / 2, by + 60);
+      ctx.restore();
+    }
+
+    /** Draw Particles & Confetti */
+    function drawParticles() {
+      for (let i = game.particles.length - 1; i >= 0; i--) {
+        const p = game.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.12;
+        p.life -= p.decay;
+
+        if (p.life <= 0) {
+          game.particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Draw Exact Cursor Feedback according to requirements:
+     * - NORMAL : Blue circle (วงกลมสีฟ้า)
+     * - HOVER  : Dashed yellow circle (วงกลมสีเหลืองเส้นประ)
+     * - MISS   : Red circle (วงกลมสีแดง)
+     * - GRAB   : Green circle + Checkmark ✔️ (วงกลมสีเขียว พร้อมสัญลักษณ์ ✔️)
+     */
+    function drawCursor(now) {
+      if (game.state === "START" || game.state === "ALL_CLEAR") return;
+      if (!pointer.active) return;
+
+      const x = pointer.x;
+      const y = pointer.y;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (pointer.status === "GRAB") {
+        // Green circle with ✔️
+        ctx.shadowColor = "#22c55e";
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(34, 197, 94, 0.35)";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#22c55e";
+        ctx.stroke();
+
+        // Crisp Checkmark ✔️
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.moveTo(-9, 1);
+        ctx.lineTo(-2, 8);
+        ctx.lineTo(10, -7);
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      } else if (pointer.status === "MISS") {
+        // Red circle
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.32)";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#ef4444";
+        ctx.stroke();
+
+        // Center dot
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#fecaca";
+        ctx.fill();
+      } else if (pointer.status === "HOVER") {
+        // Dashed yellow circle (gently rotating)
+        ctx.rotate(now * 0.0025);
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "#facc15";
+        ctx.setLineDash([8, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#fef08a";
+        ctx.fill();
+      } else {
+        // NORMAL: Blue circle
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    /*************************************************************************
+     * 10. INDEPENDENT RENDER LOOP (requestAnimationFrame)
+     *     Completely decoupled from MediaPipe's onResults() callback
+     *************************************************************************/
+    function drawLoop(now) {
+      game.lastTime = now;
+
+      // Clear transparent canvas (webcam video shines through underneath)
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Update pointer state & drag/drop mechanics
+      updatePointerAndInteractions(now);
+
+      // 1. Draw full Hand Tracking skeleton if detected
+      drawHandSkeleton();
+
+      // 2. Draw Playing Elements (Drop Zone + 4 Floating 2.5D Cards)
+      if (game.state === "PLAYING") {
+        drawDropZone(now);
+        game.cards.forEach((card) => draw25DCard(card, now));
+        drawLevelBanner();
+      }
+
+      // 3. Draw Floating Green Canvas Button ("เริ่มเกม!" or "ข้อต่อไป")
+      drawCanvasButton(now);
+
+      // 4. Draw Particles / Confetti
+      drawParticles();
+
+      // 5. Draw Interactive Cursor Feedback on top
+      drawCursor(now);
+
+      requestAnimationFrame(drawLoop);
+    }
+
+    /*************************************************************************
+     * 11. EVENT LISTENERS (UI Buttons + Level Selector + Mobile Touch Fallback)
+     *************************************************************************/
+    // Level Selector Cards on Start Screen
+    document.querySelectorAll(".level-select-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".level-select-card").forEach((el) => el.classList.remove("selected-level"));
+        btn.classList.add("selected-level");
+        game.selectedStartLevel = parseInt(btn.getAttribute("data-start-level"), 10) || 0;
+        const chosenLvl = LEVEL_DATA[game.selectedStartLevel];
+        const startQ = game.selectedStartLevel * 5 + 1;
+        const endQ = startQ + 4;
+        if (selectedLevelNotice && chosenLvl) {
+          selectedLevelNotice.textContent = `✅ ด่านที่เลือก: LEVEL ${chosenLvl.levelNumber} — ${chosenLvl.levelName} (ข้อ ${startQ}–${endQ})`;
+        }
+        SoundFX.init();
+        SoundFX.playClick();
+      });
+    });
+
+    document.getElementById("btnStartGame").addEventListener("click", () => enterInstructionScreen(true));
+    document.getElementById("btnStartMouseOnly").addEventListener("click", () => enterInstructionScreen(false));
+    document.getElementById("btnPlayAgain").addEventListener("click", () => startActualGame(0));
+    document.getElementById("btnBackToMenu").addEventListener("click", () => {
+      SoundFX.playClick();
+      closeLevelPicker();
+      allClearOverlay.classList.add("hidden");
+      topHud.classList.add("hidden");
+      explanationOverlay.classList.add("hidden");
+      noHandWarning.classList.add("hidden");
+      game.state = "START";
+      game.cards = [];
+      game.canvasButton.visible = false;
+      startScreen.classList.remove("hidden");
+    });
+
+    // In-Game Level Picker Controls
+    hudLevelBadge.addEventListener("click", openLevelPicker);
+    document.getElementById("btnOpenLevelPicker").addEventListener("click", openLevelPicker);
+    document.getElementById("btnCloseLevelPicker").addEventListener("click", () => {
+      SoundFX.playClick();
+      closeLevelPicker();
+    });
+    document.getElementById("btnViewSummaryNow").addEventListener("click", () => {
+      SoundFX.playClick();
+      showAllClearScreen();
+    });
+    levelPickerModal.addEventListener("click", (e) => {
+      if (e.target === levelPickerModal) {
+        SoundFX.playClick();
+        closeLevelPicker();
+      }
+    });
+
+    btnToggleMode.addEventListener("click", () => {
+      SoundFX.init();
+      SoundFX.playClick();
+      if (pointer.mode === "AR" && handState.cameraEnabled) {
+        enableMouseFallbackMode("สลับเป็นโหมดสัมผัส / เมาส์แล้ว");
+      } else {
+        initWebcamAndMediaPipe();
+      }
+    });
+
+    btnToggleSound.addEventListener("click", () => {
+      SoundFX.init();
+      SoundFX.enabled = !SoundFX.enabled;
+      btnToggleSound.textContent = SoundFX.enabled ? "🔊" : "🔇";
+      if (SoundFX.enabled) SoundFX.playClick();
+    });
+
+    // Mouse & Touch Coordinate Helper
+    function updateMouseCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.mouseX = clientX - rect.left;
+      pointer.mouseY = clientY - rect.top;
+      pointer.lastMouseMoveTime = performance.now();
+    }
+
+    // Mouse Fallback Events on Canvas
+    canvas.addEventListener("mousemove", (e) => {
+      updateMouseCoords(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      SoundFX.init();
+      updateMouseCoords(e.clientX, e.clientY);
+      pointer.mouseDown = true;
+    });
+
+    window.addEventListener("mouseup", () => {
+      pointer.mouseDown = false;
+    });
+
+    // Touch Fallback Events on Canvas (Mobile & Tablet friendly — prevents accidental pull-to-refresh)
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        SoundFX.init();
+        const t = e.touches[0];
+        updateMouseCoords(t.clientX, t.clientY);
+        pointer.mouseDown = true;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        const t = e.touches[0];
+        updateMouseCoords(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchend", () => {
+      pointer.mouseDown = false;
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", resizeCanvas);
+    }
+
+    // Start independent animation loop strictly after window onload
+    window.onload = function () {
+      resizeCanvas();
+      requestAnimationFrame(drawLoop);
+    };
+  </script>
+</body>
+</html>
